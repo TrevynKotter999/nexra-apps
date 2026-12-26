@@ -21,13 +21,18 @@
     .nav nav a{padding:6px 14px;border-radius:999px;border:1px solid transparent;transition:all .18s ease}
     .nav nav a:hover,.nav nav a.active{color:#0a0a0a;background:#fff}
     main{width:100%;max-width:1100px;margin:0 auto;padding:0 clamp(16px,5vw,48px);flex:1}
-    .page-head{position:relative;padding:68px 0 30px}
-    .accentline{width:56px;height:3px;border-radius:999px;background:#fff;margin-bottom:18px}
-    h1{font-size:clamp(36px,6vw,60px);line-height:1.05;letter-spacing:-.04em;margin:0 0 14px;font-weight:800}
-    .lead{max-width:560px;font-size:17px;color:var(--muted);margin:0 0 26px}
+    .page-head{position:relative;margin:34px 0 46px;padding:clamp(30px,5vw,48px);border-radius:28px;border:1px solid var(--border);background:radial-gradient(ellipse 80% 70% at 50% -10%,rgba(255,255,255,.09),transparent 65%),linear-gradient(165deg,rgba(24,24,30,.92),rgba(13,13,17,.96));box-shadow:0 24px 60px rgba(0,0,0,.45);overflow:hidden}
+    .hero-eyebrow{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;border:1px solid var(--border);background:rgba(255,255,255,.05);font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--body);margin-bottom:16px}
+    .hero-eyebrow::before{content:"";width:6px;height:6px;border-radius:999px;background:#fff;box-shadow:0 0 10px rgba(255,255,255,.8)}
+    .hero-row{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:24px}
+    .hero-copy{min-width:260px;flex:1}
+    h1{font-size:clamp(38px,6vw,62px);line-height:1.02;letter-spacing:-.045em;margin:0 0 12px;font-weight:800;background:linear-gradient(180deg,#ffffff 35%,#a6a6b3 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .lead{max-width:520px;font-size:16px;color:var(--muted);margin:0}
     h2{font-size:13px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);margin:0 0 18px;font-weight:700}
     section{margin-bottom:54px}
-    .search{width:100%;max-width:420px;padding:12px 18px;border-radius:999px;border:1px solid var(--border);background:rgba(20,20,24,.9);color:var(--text);font:inherit;transition:border-color .18s,box-shadow .18s}
+    .search-wrap{position:relative;width:100%;max-width:340px;flex:none}
+    .search-icon{position:absolute;left:16px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--muted);pointer-events:none}
+    .search{width:100%;padding:12px 18px 12px 42px;border-radius:999px;border:1px solid var(--border);background:rgba(9,9,11,.78);color:var(--text);font:inherit;transition:border-color .18s,box-shadow .18s}
     .search:focus{outline:none;border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.12)}
     .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;grid-auto-rows:1fr}
     .tile{position:relative;display:flex;flex-direction:column;gap:16px;padding:24px;height:100%;background:linear-gradient(155deg,#18181d,#101014);border:1px solid var(--border);border-radius:22px;box-shadow:0 18px 42px rgba(0,0,0,.38);transition:border-color .2s,transform .2s,box-shadow .2s}
@@ -47,7 +52,7 @@
     .empty{padding:24px;border-radius:20px;border:1px dashed var(--border);background:rgba(20,20,24,.7);color:var(--muted);font-size:14px}
     footer{text-align:center;padding:32px 16px;color:var(--muted);font-size:14px;border-top:1px solid var(--border)}
     [hidden]{display:none!important}
-    @media (max-width:480px){.grid{grid-template-columns:1fr}.nav nav{gap:8px}}
+    @media (max-width:480px){.grid{grid-template-columns:1fr}.nav nav{gap:8px}.search-wrap{max-width:none}}
   </style>
 </head>
 <body>
@@ -63,10 +68,17 @@
 
   <main>
     <section class="page-head">
-      <div class="accentline" aria-hidden="true"></div>
-      <h1>Apps</h1>
-      <p class="lead">Everything Nexra makes. Pick a website or app below to open or download it.</p>
-      <input id="search" class="search" type="search" placeholder="Search apps" aria-label="Search apps">
+      <div class="hero-eyebrow">Nexra Directory</div>
+      <div class="hero-row">
+        <div class="hero-copy">
+          <h1>Apps</h1>
+          <p class="lead">Everything Nexra makes. Pick a website or app below to open or download it.</p>
+        </div>
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="search" class="search" type="search" placeholder="Search apps" aria-label="Search apps">
+        </div>
+      </div>
     </section>
 
     <section id="websites">
