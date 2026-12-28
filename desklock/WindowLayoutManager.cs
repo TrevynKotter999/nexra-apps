@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace NexraDesk
+namespace DeskLock
 {
     public static class WindowLayoutManager
     {
@@ -88,11 +88,8 @@ namespace NexraDesk
             GetClassName(hWnd, cls, cls.Capacity);
             string className = cls.ToString();
             if (className == "Progman" || className == "WorkerW" || className == "Shell_TrayWnd" ||
-                className == "Windows.UI.Core.CoreWindow" || className == "ApplicationFrameWindow")
-            {
-                if (className != "ApplicationFrameWindow")
-                    return false;
-            }
+                className == "Windows.UI.Core.CoreWindow")
+                return false;
 
             uint pid;
             GetWindowThreadProcessId(hWnd, out pid);
@@ -170,7 +167,6 @@ namespace NexraDesk
             {
                 IntPtr match = IntPtr.Zero;
 
-                // Exact process + title match first
                 foreach (var live in liveWindows)
                 {
                     if (usedHwnds.Contains(live.Item1)) continue;
@@ -182,7 +178,6 @@ namespace NexraDesk
                     }
                 }
 
-                // Fallback: process name match
                 if (match == IntPtr.Zero)
                 {
                     foreach (var live in liveWindows)

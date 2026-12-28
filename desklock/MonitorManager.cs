@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
-namespace NexraDesk
+namespace DeskLock
 {
     public static class MonitorManager
     {
@@ -151,7 +151,6 @@ namespace NexraDesk
             var usedCurrent = new HashSet<string>();
             var pairs = new List<Tuple<MonitorConfig, MonitorConfig>>();
 
-            // Pass 1: Match by hardware MonitorId
             foreach (var saved in savedMonitors)
             {
                 if (string.IsNullOrWhiteSpace(saved.MonitorId)) continue;
@@ -167,7 +166,6 @@ namespace NexraDesk
                 }
             }
 
-            // Pass 2: Match remaining by DeviceName (e.g. \\.\DISPLAY1)
             foreach (var saved in savedMonitors)
             {
                 if (pairs.Exists(p => p.Item1 == saved)) continue;
@@ -183,7 +181,6 @@ namespace NexraDesk
                 }
             }
 
-            // Pass 3: Fallback by order
             foreach (var saved in savedMonitors)
             {
                 if (pairs.Exists(p => p.Item1 == saved)) continue;

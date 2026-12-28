@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Windows;
 
-namespace NexraDesk
+namespace DeskLock
 {
     public static class Program
     {

@@ -1,13 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Shapes;
+using System.Windows.Media.Imaging;
 
-namespace NexraDesk
+namespace DeskLock
 {
     public class MainWindow : Window
     {
@@ -21,6 +23,8 @@ namespace NexraDesk
 
         private List<LayoutPreset> _presets = new List<LayoutPreset>();
         private LayoutPreset _selected;
+        private AppSettings _settings;
+        private bool _showPicturePreview = true;
 
         private StackPanel _presetListPanel;
         private TextBlock _liveSystemBadge;
@@ -31,6 +35,12 @@ namespace NexraDesk
         private TextBlock _detailTitle;
         private TextBlock _detailMeta;
         private Canvas _monitorCanvas;
+        private Image _picturePreviewImage;
+        private TextBlock _noPictureText;
+        private Grid _pictureHost;
+        private Border _canvasHost;
+        private Button _tabPictureBtn;
+        private Button _tabMapBtn;
         private TextBlock _detailStats;
         private CheckBox _chkMonitors;
         private CheckBox _chkIcons;
@@ -38,19 +48,24 @@ namespace NexraDesk
 
         public MainWindow()
         {
-            Title = "Nexra Desk";
-            Width = 940;
-            Height = 640;
-            MinWidth = 780;
-            MinHeight = 520;
+            Title = "DeskLock";
+            Width = 980;
+            Height = 670;
+            MinWidth = 800;
+            MinHeight = 540;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Background = BgBlack;
             Foreground = WhiteBrush;
             FontFamily = new FontFamily("Segoe UI");
 
+            _settings = PresetStore.LoadSettings();
+
             BuildUi();
             LoadPresets();
             RefreshLiveBadge();
+
+            if (_settings.AutoCheckUpdates)
+                RunStartupAutoUpdateCheck();
         }
 
         private void BuildUi()
@@ -82,7 +97,7 @@ namespace NexraDesk
                 Margin = new Thickness(0, 0, 12, 0),
                 Child = new TextBlock
                 {
-                    Text = "N",
+                    Text = "D",
                     Foreground = BlackTextBrush,
                     FontWeight = FontWeights.Bold,
                     FontSize = 18,
@@ -93,14 +108,14 @@ namespace NexraDesk
             var titleStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             titleStack.Children.Add(new TextBlock
             {
-                Text = "NEXRA DESK",
+                Text = "DESKLOCK",
                 FontSize = 16,
                 FontWeight = FontWeights.Bold,
                 Foreground = WhiteBrush
             });
             titleStack.Children.Add(new TextBlock
             {
-                Text = "Monitor & Desktop Layout Presets",
+                Text = "Desktop & Monitor Layout Presets",
                 FontSize = 12,
                 Foreground = MutedBrush
             });
@@ -118,13 +133,19 @@ namespace NexraDesk
             };
             var refreshBtn = CreateSecondaryButton("Refresh");
             refreshBtn.Padding = new Thickness(12, 6, 12, 6);
+            refreshBtn.Margin = new Thickness(0, 0, 8, 0);
             refreshBtn.Click += (s, e) =>
             {
                 RefreshLiveBadge();
                 SetStatus("Refreshed current monitor and desktop icon counts.");
             };
+            var settingsBtn = CreateSecondaryButton("Settings");
+            settingsBtn.Padding = new Thickness(12, 6, 12, 6);
+            settingsBtn.Click += (s, e) => OpenSettingsDialog();
+
             rightHeader.Children.Add(_liveSystemBadge);
             rightHeader.Children.Add(refreshBtn);
+            rightHeader.Children.Add(settingsBtn);
 
             Grid.SetColumn(brandStack, 0);
             Grid.SetColumn(rightHeader, 1);
@@ -134,13 +155,13 @@ namespace NexraDesk
             Grid.SetRow(header, 0);
             root.Children.Add(header);
 
-            // Main content
+            // Body
             var body = new Grid { Margin = new Thickness(24, 20, 24, 16) };
-            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(310) });
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(320) });
             body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
             body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            // Left column: Save button + Presets list
+            // Left column
             var leftCol = new Grid();
             leftCol.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             leftCol.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -164,10 +185,7 @@ namespace NexraDesk
             Grid.SetRow(listLabel, 1);
             leftCol.Children.Add(listLabel);
 
-            var scroll = new ScrollViewer
-            {
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto
-            };
+            var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             _presetListPanel = new StackPanel();
             scroll.Content = _presetListPanel;
             Grid.SetRow(scroll, 2);
@@ -176,7 +194,7 @@ namespace NexraDesk
             Grid.SetColumn(leftCol, 0);
             body.Children.Add(leftCol);
 
-            // Right column: Detail or Empty State
+            // Right column
             var rightHost = new Grid();
 
             _emptyStatePanel = new Border
@@ -185,14 +203,13 @@ namespace NexraDesk
                 BorderBrush = BorderBrushDim,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(14),
-                Padding = new Thickness(32),
-                VerticalAlignment = VerticalAlignment.Stretch
+                Padding = new Thickness(32)
             };
             var emptyStack = new StackPanel
             {
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Center,
-                MaxWidth = 380
+                MaxWidth = 390
             };
             emptyStack.Children.Add(new TextBlock
             {
@@ -205,7 +222,7 @@ namespace NexraDesk
             });
             emptyStack.Children.Add(new TextBlock
             {
-                Text = "Save your monitor arrangement, desktop icon positions, and open app windows as a preset. Switch between Mom's and Dad's setups in one click.",
+                Text = "Save your monitor arrangement, desktop icon positions, open windows, and a picture preview. Switch between Mom's and Dad's setups in one click.",
                 FontSize = 13,
                 Foreground = MutedBrush,
                 TextWrapping = TextWrapping.Wrap,
@@ -269,7 +286,7 @@ namespace NexraDesk
             Grid.SetRow(detailTop, 0);
             _detailPanel.Children.Add(detailTop);
 
-            // Monitor Preview Canvas Card
+            // Preview Card (Picture Preview + Monitor Map toggle)
             var previewCard = new Border
             {
                 Background = SurfaceBrush,
@@ -284,31 +301,94 @@ namespace NexraDesk
             previewGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             previewGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            previewGrid.Children.Add(new TextBlock
+            var previewHeader = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+            previewHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            previewHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var previewLabel = new TextBlock
             {
-                Text = "MONITOR LAYOUT PREVIEW",
+                Text = "PRESET PREVIEW",
                 FontSize = 11,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = MutedBrush,
-                Margin = new Thickness(0, 0, 0, 10)
-            });
-
-            _monitorCanvas = new Canvas
-            {
-                ClipToBounds = true,
-                Background = BgBlack,
-                MinHeight = 170
+                VerticalAlignment = VerticalAlignment.Center
             };
-            var canvasBorder = new Border
+
+            var tabsStack = new StackPanel { Orientation = Orientation.Horizontal };
+            _tabPictureBtn = CreateSecondaryButton("Picture Preview");
+            _tabPictureBtn.Padding = new Thickness(10, 4, 10, 4);
+            _tabPictureBtn.FontSize = 11;
+            _tabPictureBtn.Margin = new Thickness(0, 0, 6, 0);
+            _tabPictureBtn.Click += (s, e) => { _showPicturePreview = true; UpdatePreviewTabs(); };
+
+            _tabMapBtn = CreateSecondaryButton("Monitor Map");
+            _tabMapBtn.Padding = new Thickness(10, 4, 10, 4);
+            _tabMapBtn.FontSize = 11;
+            _tabMapBtn.Click += (s, e) => { _showPicturePreview = false; UpdatePreviewTabs(); };
+
+            tabsStack.Children.Add(_tabPictureBtn);
+            tabsStack.Children.Add(_tabMapBtn);
+
+            Grid.SetColumn(previewLabel, 0);
+            Grid.SetColumn(tabsStack, 1);
+            previewHeader.Children.Add(previewLabel);
+            previewHeader.Children.Add(tabsStack);
+            Grid.SetRow(previewHeader, 0);
+            previewGrid.Children.Add(previewHeader);
+
+            // Preview Host
+            var previewStage = new Grid();
+
+            _pictureHost = new Grid();
+            var picBorder = new Border
             {
                 Background = BgBlack,
                 BorderBrush = BorderBrushDim,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(10),
-                Child = _monitorCanvas
+                ClipToBounds = true
             };
-            Grid.SetRow(canvasBorder, 1);
-            previewGrid.Children.Add(canvasBorder);
+            var picInner = new Grid();
+            _picturePreviewImage = new Image
+            {
+                Stretch = Stretch.Uniform,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _noPictureText = new TextBlock
+            {
+                Text = "No picture preview saved for this preset yet. Click Update to capture one.",
+                Foreground = MutedBrush,
+                FontSize = 12,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Visibility = Visibility.Collapsed
+            };
+            picInner.Children.Add(_picturePreviewImage);
+            picInner.Children.Add(_noPictureText);
+            picBorder.Child = picInner;
+            _pictureHost.Children.Add(picBorder);
+
+            _monitorCanvas = new Canvas
+            {
+                ClipToBounds = true,
+                Background = BgBlack,
+                MinHeight = 180
+            };
+            _canvasHost = new Border
+            {
+                Background = BgBlack,
+                BorderBrush = BorderBrushDim,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(10),
+                Child = _monitorCanvas,
+                Visibility = Visibility.Collapsed
+            };
+
+            previewStage.Children.Add(_pictureHost);
+            previewStage.Children.Add(_canvasHost);
+            Grid.SetRow(previewStage, 1);
+            previewGrid.Children.Add(previewStage);
 
             _detailStats = new TextBlock
             {
@@ -324,7 +404,7 @@ namespace NexraDesk
             Grid.SetRow(previewCard, 1);
             _detailPanel.Children.Add(previewCard);
 
-            // Options & Management Card
+            // Bottom Options & Management Card
             var bottomCard = new Border
             {
                 Background = SurfaceBrush,
@@ -393,7 +473,7 @@ namespace NexraDesk
             };
             _statusText = new TextBlock
             {
-                Text = "Ready. Click a preset to apply your monitor layout and desktop icons.",
+                Text = "Ready. Click a preset to restore your monitor layout and desktop icons.",
                 Foreground = MutedBrush,
                 FontSize = 12
             };
@@ -403,6 +483,30 @@ namespace NexraDesk
 
             Content = root;
             SizeChanged += (s, e) => DrawMonitorPreview();
+            UpdatePreviewTabs();
+        }
+
+        private void UpdatePreviewTabs()
+        {
+            if (_showPicturePreview)
+            {
+                _tabPictureBtn.Background = WhiteBrush;
+                _tabPictureBtn.Foreground = BlackTextBrush;
+                _tabMapBtn.Background = SurfaceHoverBrush;
+                _tabMapBtn.Foreground = WhiteBrush;
+                _pictureHost.Visibility = Visibility.Visible;
+                _canvasHost.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                _tabMapBtn.Background = WhiteBrush;
+                _tabMapBtn.Foreground = BlackTextBrush;
+                _tabPictureBtn.Background = SurfaceHoverBrush;
+                _tabPictureBtn.Foreground = WhiteBrush;
+                _pictureHost.Visibility = Visibility.Collapsed;
+                _canvasHost.Visibility = Visibility.Visible;
+                Dispatcher.BeginInvoke(new Action(DrawMonitorPreview));
+            }
         }
 
         private Button CreatePrimaryButton(string text)
@@ -460,6 +564,25 @@ namespace NexraDesk
                 icons.Count, icons.Count == 1 ? "" : "s");
         }
 
+        private BitmapImage LoadImageNoLock(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return null;
+            try
+            {
+                var bmp = new BitmapImage();
+                bmp.BeginInit();
+                bmp.CacheOption = BitmapCacheOption.OnLoad;
+                bmp.UriSource = new Uri(path, UriKind.Absolute);
+                bmp.EndInit();
+                bmp.Freeze();
+                return bmp;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
         private void LoadPresets()
         {
             _presets = PresetStore.LoadAll();
@@ -501,14 +624,45 @@ namespace NexraDesk
                     BorderBrush = isSelected ? WhiteBrush : BorderBrushDim,
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(12),
-                    Padding = new Thickness(14),
+                    Padding = new Thickness(12),
                     Margin = new Thickness(0, 0, 0, 10),
                     Cursor = Cursors.Hand
                 };
 
                 var grid = new Grid();
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var thumbImg = LoadImageNoLock(preset.PreviewImagePath);
+                var thumbBox = new Border
+                {
+                    Width = 50,
+                    Height = 32,
+                    CornerRadius = new CornerRadius(6),
+                    Background = BgBlack,
+                    BorderBrush = BorderBrushDim,
+                    BorderThickness = new Thickness(1),
+                    Margin = new Thickness(0, 0, 10, 0),
+                    ClipToBounds = true,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                if (thumbImg != null)
+                {
+                    thumbBox.Child = new Image { Source = thumbImg, Stretch = Stretch.UniformToFill };
+                }
+                else
+                {
+                    thumbBox.Child = new TextBlock
+                    {
+                        Text = (preset.Monitors != null ? preset.Monitors.Count : 0) + "M",
+                        Foreground = MutedBrush,
+                        FontSize = 11,
+                        FontWeight = FontWeights.Bold,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                }
 
                 var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 info.Children.Add(new TextBlock
@@ -526,7 +680,7 @@ namespace NexraDesk
                         preset.Icons != null ? preset.Icons.Count : 0),
                     Foreground = MutedBrush,
                     FontSize = 11,
-                    Margin = new Thickness(0, 3, 0, 0)
+                    Margin = new Thickness(0, 2, 0, 0)
                 });
 
                 var quickApply = CreatePrimaryButton("Apply");
@@ -543,8 +697,10 @@ namespace NexraDesk
                     ApplySelectedPreset();
                 };
 
-                Grid.SetColumn(info, 0);
-                Grid.SetColumn(quickApply, 1);
+                Grid.SetColumn(thumbBox, 0);
+                Grid.SetColumn(info, 1);
+                Grid.SetColumn(quickApply, 2);
+                grid.Children.Add(thumbBox);
                 grid.Children.Add(info);
                 grid.Children.Add(quickApply);
                 card.Child = grid;
@@ -578,6 +734,20 @@ namespace NexraDesk
             _chkMonitors.IsChecked = _selected.IncludeMonitors;
             _chkIcons.IsChecked = _selected.IncludeIcons;
             _chkWindows.IsChecked = _selected.IncludeWindows;
+
+            var bmp = LoadImageNoLock(_selected.PreviewImagePath);
+            if (bmp != null)
+            {
+                _picturePreviewImage.Source = bmp;
+                _picturePreviewImage.Visibility = Visibility.Visible;
+                _noPictureText.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                _picturePreviewImage.Source = null;
+                _picturePreviewImage.Visibility = Visibility.Collapsed;
+                _noPictureText.Visibility = Visibility.Visible;
+            }
 
             int monCount = _selected.Monitors != null ? _selected.Monitors.Count : 0;
             int iconCount = _selected.Icons != null ? _selected.Icons.Count : 0;
@@ -676,7 +846,7 @@ namespace NexraDesk
             {
                 Title = title,
                 Width = 380,
-                Height = 200,
+                Height = 205,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Owner = this,
                 ResizeMode = ResizeMode.NoResize,
@@ -708,7 +878,6 @@ namespace NexraDesk
             };
             stack.Children.Add(input);
 
-            // Quick chips for Mom's / Dad's
             var chips = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
             foreach (var suggestion in new[] { "Mom's House", "Dad's House" })
             {
@@ -765,6 +934,7 @@ namespace NexraDesk
                 Icons = DesktopIconManager.CaptureCurrent(),
                 Windows = WindowLayoutManager.CaptureCurrent()
             };
+            preset.PreviewImagePath = PreviewCapture.CaptureVirtualDesktop(preset.Id);
 
             _presets.Insert(0, preset);
             _selected = preset;
@@ -772,7 +942,7 @@ namespace NexraDesk
             RenderPresetList();
             RenderDetail();
             RefreshLiveBadge();
-            SetStatus(string.Format("Saved \"{0}\" ({1} monitors, {2} icons, {3} windows).",
+            SetStatus(string.Format("Saved \"{0}\" with picture preview ({1} monitors, {2} icons, {3} windows).",
                 preset.Name, preset.Monitors.Count, preset.Icons.Count, preset.Windows.Count));
         }
 
@@ -782,12 +952,13 @@ namespace NexraDesk
             _selected.Monitors = MonitorManager.CaptureCurrent();
             _selected.Icons = DesktopIconManager.CaptureCurrent();
             _selected.Windows = WindowLayoutManager.CaptureCurrent();
+            _selected.PreviewImagePath = PreviewCapture.CaptureVirtualDesktop(_selected.Id);
             _selected.UpdatedAt = DateTime.Now.ToString("MMM d, yyyy h:mm tt");
             PresetStore.SaveAll(_presets);
             RenderPresetList();
             RenderDetail();
             RefreshLiveBadge();
-            SetStatus(string.Format("Updated \"{0}\" with current layout.", _selected.Name));
+            SetStatus(string.Format("Updated \"{0}\" with current layout and picture preview.", _selected.Name));
         }
 
         private void RenameSelectedPreset()
@@ -807,15 +978,24 @@ namespace NexraDesk
             if (_selected == null) return;
             var res = MessageBox.Show(
                 string.Format("Delete preset \"{0}\"?", _selected.Name),
-                "Nexra Desk",
+                "DeskLock",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question);
             if (res != MessageBoxResult.Yes) return;
 
             string deletedName = _selected.Name;
+            string previewPath = _selected.PreviewImagePath;
             _presets.RemoveAll(p => p.Id == _selected.Id);
             _selected = _presets.Count > 0 ? _presets[0] : null;
             PresetStore.SaveAll(_presets);
+
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(previewPath) && File.Exists(previewPath))
+                    File.Delete(previewPath);
+            }
+            catch { }
+
             RenderPresetList();
             RenderDetail();
             SetStatus(string.Format("Deleted \"{0}\".", deletedName));
@@ -848,6 +1028,174 @@ namespace NexraDesk
 
             RefreshLiveBadge();
             SetStatus(string.Format("Applied \"{0}\": {1}", _selected.Name, string.Join(", ", parts)));
+        }
+
+        private void RunStartupAutoUpdateCheck()
+        {
+            Task.Run(() =>
+            {
+                var res = AppUpdater.CheckForUpdates();
+                if (res.Success && res.UpdateAvailable)
+                {
+                    Dispatcher.Invoke(() =>
+                    {
+                        SetStatus(string.Format("Update v{0} found — installing automatically...", res.LatestVersion));
+                    });
+                    string err;
+                    if (AppUpdater.DownloadAndInstallUpdate(res.DownloadUrl, out err))
+                    {
+                        Dispatcher.Invoke(() => Application.Current.Shutdown());
+                    }
+                    else
+                    {
+                        Dispatcher.Invoke(() =>
+                        {
+                            SetStatus("Auto-update failed: " + (err ?? "unknown error"));
+                        });
+                    }
+                }
+            });
+        }
+
+        private void OpenSettingsDialog()
+        {
+            var dlg = new Window
+            {
+                Title = "DeskLock Settings",
+                Width = 440,
+                Height = 310,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = this,
+                ResizeMode = ResizeMode.NoResize,
+                Background = BgBlack,
+                Foreground = WhiteBrush,
+                FontFamily = new FontFamily("Segoe UI")
+            };
+
+            var stack = new StackPanel { Margin = new Thickness(24) };
+            stack.Children.Add(new TextBlock
+            {
+                Text = "Settings",
+                FontSize = 20,
+                FontWeight = FontWeights.Bold,
+                Foreground = WhiteBrush,
+                Margin = new Thickness(0, 0, 0, 4)
+            });
+            stack.Children.Add(new TextBlock
+            {
+                Text = "DeskLock v" + AppUpdater.CurrentVersion,
+                FontSize = 12,
+                Foreground = MutedBrush,
+                Margin = new Thickness(0, 0, 0, 18)
+            });
+
+            var autoChk = new CheckBox
+            {
+                Content = "Automatically update when a new version is released",
+                IsChecked = _settings.AutoCheckUpdates,
+                Foreground = WhiteBrush,
+                FontSize = 13,
+                Margin = new Thickness(0, 0, 0, 18)
+            };
+            autoChk.Checked += (s, e) => { _settings.AutoCheckUpdates = true; PresetStore.SaveSettings(_settings); };
+            autoChk.Unchecked += (s, e) => { _settings.AutoCheckUpdates = false; PresetStore.SaveSettings(_settings); };
+            stack.Children.Add(autoChk);
+
+            var updateBox = new Border
+            {
+                Background = SurfaceBrush,
+                BorderBrush = BorderBrushDim,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(14),
+                Margin = new Thickness(0, 0, 0, 18)
+            };
+            var updateStack = new StackPanel();
+            var updateStatus = new TextBlock
+            {
+                Text = "Click below to check for DeskLock updates.",
+                Foreground = MutedBrush,
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 12)
+            };
+
+            var btnRow = new StackPanel { Orientation = Orientation.Horizontal };
+            var checkBtn = CreatePrimaryButton("Check for Updates");
+            var installNowBtn = CreatePrimaryButton("Update Now");
+            installNowBtn.Margin = new Thickness(8, 0, 0, 0);
+            installNowBtn.Visibility = Visibility.Collapsed;
+
+            string pendingDownloadUrl = null;
+
+            checkBtn.Click += async (s, e) =>
+            {
+                checkBtn.IsEnabled = false;
+                checkBtn.Content = "Checking...";
+                updateStatus.Foreground = MutedBrush;
+                updateStatus.Text = "Checking for updates...";
+                installNowBtn.Visibility = Visibility.Collapsed;
+
+                var res = await Task.Run(() => AppUpdater.CheckForUpdates());
+
+                checkBtn.IsEnabled = true;
+                checkBtn.Content = "Check for Updates";
+
+                if (!res.Success)
+                {
+                    updateStatus.Foreground = MutedBrush;
+                    updateStatus.Text = "Could not check for updates: " + res.ErrorMessage;
+                }
+                else if (res.UpdateAvailable)
+                {
+                    pendingDownloadUrl = res.DownloadUrl;
+                    updateStatus.Foreground = WhiteBrush;
+                    updateStatus.Text = string.Format("You have another update available: v{0}", res.LatestVersion);
+                    installNowBtn.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    updateStatus.Foreground = WhiteBrush;
+                    updateStatus.Text = string.Format("You're up to date (v{0}).", AppUpdater.CurrentVersion);
+                }
+            };
+
+            installNowBtn.Click += async (s, e) =>
+            {
+                if (string.IsNullOrWhiteSpace(pendingDownloadUrl)) return;
+                installNowBtn.IsEnabled = false;
+                installNowBtn.Content = "Updating...";
+                updateStatus.Text = "Downloading update and restarting DeskLock...";
+
+                string err = null;
+                bool ok = await Task.Run(() => AppUpdater.DownloadAndInstallUpdate(pendingDownloadUrl, out err));
+                if (ok)
+                {
+                    dlg.Close();
+                    Application.Current.Shutdown();
+                }
+                else
+                {
+                    installNowBtn.IsEnabled = true;
+                    installNowBtn.Content = "Update Now";
+                    updateStatus.Text = "Update failed: " + (err ?? "unknown error");
+                }
+            };
+
+            btnRow.Children.Add(checkBtn);
+            btnRow.Children.Add(installNowBtn);
+            updateStack.Children.Add(updateStatus);
+            updateStack.Children.Add(btnRow);
+            updateBox.Child = updateStack;
+            stack.Children.Add(updateBox);
+
+            var closeBtn = CreateSecondaryButton("Close");
+            closeBtn.HorizontalAlignment = HorizontalAlignment.Right;
+            closeBtn.Click += (s, e) => dlg.Close();
+            stack.Children.Add(closeBtn);
+
+            dlg.Content = stack;
+            dlg.ShowDialog();
         }
     }
 }

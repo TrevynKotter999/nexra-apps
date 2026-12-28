@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace NexraDesk
+namespace DeskLock
 {
     public class LayoutPreset
     {
@@ -9,6 +9,7 @@ namespace NexraDesk
         public string Name { get; set; }
         public string CreatedAt { get; set; }
         public string UpdatedAt { get; set; }
+        public string PreviewImagePath { get; set; }
         public bool IncludeMonitors { get; set; }
         public bool IncludeIcons { get; set; }
         public bool IncludeWindows { get; set; }
@@ -58,5 +59,22 @@ namespace NexraDesk
         public int Right { get; set; }
         public int Bottom { get; set; }
         public int ShowCmd { get; set; }
+    }
+
+    public class AppSettings
+    {
+        public bool AutoCheckUpdates { get; set; }
+
+        public AppSettings()
+        {
+            AutoCheckUpdates = true;
+        }
+    }
+
+    public class UpdateManifest
+    {
+        public string version { get; set; }
+        public string downloadUrl { get; set; }
+        public string notes { get; set; }
     }
 }
