@@ -52,7 +52,7 @@
       <div class="hero-left">
         <img class="app-logo" src="/assets/desklock-logo.png" alt="DeskLock logo">
         <div>
-          <div class="eyebrow">Windows 10 / 11 &middot; v1.1.3</div>
+          <div class="eyebrow" id="desklock-ver">Windows 10 / 11 &middot; v1.1.3</div>
           <h1>DeskLock</h1>
           <p class="lead">Save and restore your monitor layout, desktop icons, and open app windows in one click &mdash; built for moving your PC between setups.</p>
         </div>
@@ -97,5 +97,16 @@
   </main>
 
   <footer>&copy; 2026 Nexra Apps</footer>
+  <script>
+    fetch('/downloads/version.json?t=' + Date.now())
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (d && d.version) {
+          const el = document.getElementById('desklock-ver');
+          if (el) el.innerHTML = 'Windows 10 / 11 &middot; v' + d.version;
+        }
+      })
+      .catch(() => {});
+  </script>
 </body>
 </html>
