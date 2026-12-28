@@ -5,11 +5,66 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
 
 namespace DeskLock
 {
     public static class PreviewCapture
     {
+        private const int SPI_GETDESKWALLPAPER = 0x0073;
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern bool SystemParametersInfo(int uiAction, int uiParam, StringBuilder pvParam, int fWinIni);
+
+        private static string GetWallpaperPath()
+        {
+            try
+            {
+                var sb = new StringBuilder(512);
+                if (SystemParametersInfo(SPI_GETDESKWALLPAPER, sb.Capacity, sb, 0))
+                {
+                    string p = sb.ToString().TrimEnd('\0');
+                    if (!string.IsNullOrWhiteSpace(p) && File.Exists(p))
+                        return p;
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        private static Dictionary<string, string> BuildDesktopFileMap()
+        {
+            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var dirs = new[]
+            {
+                Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory)
+            };
+
+            foreach (var dir in dirs)
+            {
+                if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) continue;
+                try
+                {
+                    foreach (var file in Directory.GetFiles(dir))
+                    {
+                        string nameWithExt = Path.GetFileName(file);
+                        string nameNoExt = Path.GetFileNameWithoutExtension(file);
+                        if (!map.ContainsKey(nameNoExt)) map[nameNoExt] = file;
+                        if (!map.ContainsKey(nameWithExt)) map[nameWithExt] = file;
+                    }
+                    foreach (var sub in Directory.GetDirectories(dir))
+                    {
+                        string folderName = Path.GetFileName(sub);
+                        if (!map.ContainsKey(folderName)) map[folderName] = sub;
+                    }
+                }
+                catch { }
+            }
+            return map;
+        }
+
         public static string RenderDesktopPreview(string presetId, List<MonitorConfig> monitors, List<DesktopIconInfo> icons)
         {
             try
@@ -30,89 +85,152 @@ namespace DeskLock
                 double totalW = Math.Max(1, maxX - minX);
                 double totalH = Math.Max(1, maxY - minY);
 
-                int canvasW = 1200;
-                int pad = 36;
+                int canvasW = 1920;
+                int pad = 54;
                 double scale = (canvasW - pad * 2) / totalW;
-                int canvasH = Math.Max(420, Math.Min(820, (int)Math.Round(totalH * scale) + pad * 2));
+                int canvasH = Math.Max(640, Math.Min(1200, (int)Math.Round(totalH * scale) + pad * 2));
                 scale = Math.Min((canvasW - pad * 2) / totalW, (canvasH - pad * 2) / totalH);
 
                 double offsetX = (canvasW - totalW * scale) / 2.0;
                 double offsetY = (canvasH - totalH * scale) / 2.0;
 
-                using (var bmp = new Bitmap(canvasW, canvasH, PixelFormat.Format24bppRgb))
-                using (var g = Graphics.FromImage(bmp))
+                string wpPath = GetWallpaperPath();
+                Image wpImg = null;
+                if (wpPath != null)
                 {
-                    g.SmoothingMode = SmoothingMode.AntiAlias;
-                    g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-                    g.Clear(Color.FromArgb(10, 10, 13));
+                    try { wpImg = Image.FromFile(wpPath); } catch { wpImg = null; }
+                }
 
-                    using (var monitorBg = new SolidBrush(Color.FromArgb(20, 21, 26)))
-                    using (var monitorPrimaryBg = new SolidBrush(Color.FromArgb(24, 25, 32)))
-                    using (var taskbarBg = new SolidBrush(Color.FromArgb(14, 14, 18)))
-                    using (var borderPen = new Pen(Color.FromArgb(72, 72, 84), 2f))
-                    using (var primaryPen = new Pen(Color.FromArgb(220, 220, 230), 2.5f))
-                    using (var labelFont = new Font("Segoe UI", 10f, FontStyle.Bold))
-                    using (var labelBrush = new SolidBrush(Color.FromArgb(160, 160, 175)))
+                var desktopMap = BuildDesktopFileMap();
+
+                try
+                {
+                    using (var bmp = new Bitmap(canvasW, canvasH, PixelFormat.Format24bppRgb))
+                    using (var g = Graphics.FromImage(bmp))
                     {
-                        int idx = 1;
-                        foreach (var m in monitors)
+                        g.SmoothingMode = SmoothingMode.AntiAlias;
+                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+                        g.Clear(Color.FromArgb(10, 10, 13));
+
+                        using (var monitorBg = new SolidBrush(Color.FromArgb(20, 21, 26)))
+                        using (var wpTint = new SolidBrush(Color.FromArgb(75, 0, 0, 0)))
+                        using (var taskbarBg = new SolidBrush(Color.FromArgb(210, 14, 14, 18)))
+                        using (var borderPen = new Pen(Color.FromArgb(80, 80, 92), 2.5f))
+                        using (var primaryPen = new Pen(Color.FromArgb(235, 235, 245), 3f))
+                        using (var labelFont = new Font("Segoe UI", 14f, FontStyle.Bold))
+                        using (var labelBrush = new SolidBrush(Color.FromArgb(190, 190, 205)))
                         {
-                            float rx = (float)(offsetX + (m.X - minX) * scale);
-                            float ry = (float)(offsetY + (m.Y - minY) * scale);
-                            float rw = (float)Math.Max(60, m.Width * scale);
-                            float rh = (float)Math.Max(40, m.Height * scale);
-
-                            g.FillRectangle(m.IsPrimary ? monitorPrimaryBg : monitorBg, rx, ry, rw, rh);
-
-                            // Subtle taskbar strip at bottom of each monitor
-                            float tbH = Math.Max(10f, rh * 0.045f);
-                            g.FillRectangle(taskbarBg, rx, ry + rh - tbH, rw, tbH);
-
-                            g.DrawRectangle(m.IsPrimary ? primaryPen : borderPen, rx, ry, rw, rh);
-
-                            string mLabel = m.IsPrimary
-                                ? string.Format("Monitor {0} (Primary) · {1}×{2}", idx, m.Width, m.Height)
-                                : string.Format("Monitor {0} · {1}×{2}", idx, m.Width, m.Height);
-                            g.DrawString(mLabel, labelFont, labelBrush, rx, ry - 20);
-                            idx++;
-                        }
-                    }
-
-                    // Draw every desktop icon/app at its exact virtual coordinate
-                    if (icons != null && icons.Count > 0)
-                    {
-                        using (var iconTileBrush = new SolidBrush(Color.FromArgb(235, 235, 242)))
-                        using (var iconInnerBrush = new SolidBrush(Color.FromArgb(180, 162, 136)))
-                        using (var iconBorderPen = new Pen(Color.FromArgb(90, 90, 102), 1f))
-                        using (var textFont = new Font("Segoe UI", 6.8f, FontStyle.Regular))
-                        using (var textBrush = new SolidBrush(Color.FromArgb(230, 230, 236)))
-                        {
-                            float tileSize = Math.Max(12f, Math.Min(20f, (float)(44 * scale)));
-                            var sf = new StringFormat { Alignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter };
-
-                            foreach (var ic in icons)
+                            int idx = 1;
+                            foreach (var m in monitors)
                             {
-                                float ix = (float)(offsetX + (ic.X - minX) * scale);
-                                float iy = (float)(offsetY + (ic.Y - minY) * scale);
+                                float rx = (float)(offsetX + (m.X - minX) * scale);
+                                float ry = (float)(offsetY + (m.Y - minY) * scale);
+                                float rw = (float)Math.Max(80, m.Width * scale);
+                                float rh = (float)Math.Max(50, m.Height * scale);
 
-                                // Clamp slightly inside canvas
-                                if (ix < 4 || iy < 4 || ix > canvasW - 20 || iy > canvasH - 20)
-                                    continue;
+                                g.FillRectangle(monitorBg, rx, ry, rw, rh);
 
-                                float cx = ix + tileSize * 0.5f;
-                                g.FillRectangle(iconTileBrush, ix, iy, tileSize, tileSize);
-                                g.FillRectangle(iconInnerBrush, ix + 2, iy + 2, Math.Max(4, tileSize - 4), Math.Max(3, tileSize * 0.35f));
-                                g.DrawRectangle(iconBorderPen, ix, iy, tileSize, tileSize);
+                                if (wpImg != null)
+                                {
+                                    var state = g.Save();
+                                    g.SetClip(new RectangleF(rx, ry, rw, rh));
+                                    double imgRatio = (double)wpImg.Width / wpImg.Height;
+                                    double boxRatio = rw / rh;
+                                    float dw = rw, dh = rh, dx = rx, dy = ry;
+                                    if (imgRatio > boxRatio)
+                                    {
+                                        dw = (float)(rh * imgRatio);
+                                        dx = rx - (dw - rw) / 2f;
+                                    }
+                                    else
+                                    {
+                                        dh = (float)(rw / imgRatio);
+                                        dy = ry - (dh - rh) / 2f;
+                                    }
+                                    g.DrawImage(wpImg, dx, dy, dw, dh);
+                                    g.FillRectangle(wpTint, rx, ry, rw, rh);
+                                    g.Restore(state);
+                                }
 
-                                string name = ic.Name ?? "";
-                                if (name.Length > 9) name = name.Substring(0, 8) + "…";
-                                var layoutRect = new RectangleF(cx - 24, iy + tileSize + 2, 48, 13);
-                                g.DrawString(name, textFont, textBrush, layoutRect, sf);
+                                float tbH = Math.Max(14f, rh * 0.045f);
+                                g.FillRectangle(taskbarBg, rx, ry + rh - tbH, rw, tbH);
+                                g.DrawRectangle(m.IsPrimary ? primaryPen : borderPen, rx, ry, rw, rh);
+
+                                string mLabel = m.IsPrimary
+                                    ? string.Format("Monitor {0} (Primary) · {1}×{2}", idx, m.Width, m.Height)
+                                    : string.Format("Monitor {0} · {1}×{2}", idx, m.Width, m.Height);
+                                g.DrawString(mLabel, labelFont, labelBrush, rx, ry - 28);
+                                idx++;
                             }
                         }
-                    }
 
-                    bmp.Save(outPath, ImageFormat.Png);
+                        if (icons != null && icons.Count > 0)
+                        {
+                            using (var fallbackBrush = new SolidBrush(Color.FromArgb(230, 230, 238)))
+                            using (var fallbackBorder = new Pen(Color.FromArgb(100, 100, 115), 1.5f))
+                            using (var textBg = new SolidBrush(Color.FromArgb(155, 10, 10, 14)))
+                            using (var textFont = new Font("Segoe UI", 9f, FontStyle.Regular))
+                            using (var textBrush = new SolidBrush(Color.White))
+                            {
+                                float iconSz = Math.Max(22f, Math.Min(34f, (float)(64 * scale)));
+                                var sf = new StringFormat
+                                {
+                                    Alignment = StringAlignment.Center,
+                                    Trimming = StringTrimming.EllipsisCharacter
+                                };
+
+                                foreach (var ic in icons)
+                                {
+                                    float ix = (float)(offsetX + (ic.X - minX) * scale);
+                                    float iy = (float)(offsetY + (ic.Y - minY) * scale);
+                                    if (ix < 4 || iy < 4 || ix > canvasW - 24 || iy > canvasH - 24)
+                                        continue;
+
+                                    float cx = ix + iconSz * 0.5f;
+                                    bool drewIcon = false;
+
+                                    string targetFile;
+                                    if (!string.IsNullOrEmpty(ic.Name) && desktopMap.TryGetValue(ic.Name, out targetFile) && File.Exists(targetFile))
+                                    {
+                                        try
+                                        {
+                                            using (var ico = Icon.ExtractAssociatedIcon(targetFile))
+                                            {
+                                                if (ico != null)
+                                                {
+                                                    using (var icoBmp = ico.ToBitmap())
+                                                    {
+                                                        g.DrawImage(icoBmp, ix, iy, iconSz, iconSz);
+                                                        drewIcon = true;
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        catch { }
+                                    }
+
+                                    if (!drewIcon)
+                                    {
+                                        g.FillRectangle(fallbackBrush, ix, iy, iconSz, iconSz);
+                                        g.DrawRectangle(fallbackBorder, ix, iy, iconSz, iconSz);
+                                    }
+
+                                    string name = ic.Name ?? "";
+                                    if (name.Length > 12) name = name.Substring(0, 11) + "…";
+                                    var labelRect = new RectangleF(cx - 38, iy + iconSz + 2, 76, 18);
+                                    g.FillRectangle(textBg, cx - 36, iy + iconSz + 2, 72, 16);
+                                    g.DrawString(name, textFont, textBrush, labelRect, sf);
+                                }
+                            }
+                        }
+
+                        bmp.Save(outPath, ImageFormat.Png);
+                    }
+                }
+                finally
+                {
+                    if (wpImg != null) wpImg.Dispose();
                 }
 
                 return outPath;

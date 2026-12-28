@@ -517,7 +517,8 @@ namespace DeskLock
             previewLayout.Children.Add(previewHeader);
 
             var previewStage = new Grid();
-            _pictureHost = new Grid();
+            _pictureHost = new Grid { Cursor = Cursors.Hand };
+            _pictureHost.MouseLeftButtonUp += (s, e) => OpenExpandedPreviewModal();
             var picBorder = new Border
             {
                 BorderThickness = new Thickness(1),
@@ -534,6 +535,21 @@ namespace DeskLock
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
             };
+            var expandHint = new Border
+            {
+                CornerRadius = new CornerRadius(99),
+                Padding = new Thickness(10, 4, 10, 4),
+                Margin = new Thickness(10),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Opacity = 0.88
+            };
+            expandHint.SetResourceReference(Border.BackgroundProperty, "Surface2");
+            expandHint.SetResourceReference(Border.BorderBrushProperty, "BorderSubtle");
+            expandHint.BorderThickness = new Thickness(1);
+            var expandHintTxt = new TextBlock { Text = "Click to enlarge", FontSize = 11 };
+            expandHintTxt.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimary");
+            expandHint.Child = expandHintTxt;
             _noPictureText = new TextBlock
             {
                 Text = "No picture preview captured yet. Click Update to capture one.",
@@ -544,6 +560,7 @@ namespace DeskLock
             };
             _noPictureText.SetResourceReference(TextBlock.ForegroundProperty, "TextMuted");
             picInner.Children.Add(_picturePreviewImage);
+            picInner.Children.Add(expandHint);
             picInner.Children.Add(_noPictureText);
             picBorder.Child = picInner;
             _pictureHost.Children.Add(picBorder);
@@ -687,6 +704,56 @@ namespace DeskLock
             Content = outerBorder;
             SizeChanged += (s, e) => DrawMonitorPreview();
             UpdatePreviewTabs();
+        }
+
+        private void OpenExpandedPreviewModal()
+        {
+            if (_picturePreviewImage == null || _picturePreviewImage.Source == null) return;
+
+            var stack = new Grid();
+            stack.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            stack.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            var top = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var title = new TextBlock
+            {
+                Text = _viewingLive ? "Current Desktop Layout" : (_selected != null ? _selected.Name : "Layout Preview"),
+                FontSize = 17,
+                FontWeight = FontWeights.Bold,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            title.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimary");
+
+            var closeBtn = CreateGhostButton("Close");
+            closeBtn.Click += (s, e) => CloseModal();
+            Grid.SetColumn(title, 0);
+            Grid.SetColumn(closeBtn, 1);
+            top.Children.Add(title);
+            top.Children.Add(closeBtn);
+            Grid.SetRow(top, 0);
+            stack.Children.Add(top);
+
+            var imgBorder = new Border
+            {
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(10),
+                ClipToBounds = true,
+                MaxHeight = Math.Max(360, ActualHeight - 160)
+            };
+            imgBorder.SetResourceReference(Border.BackgroundProperty, "BgBrush");
+            imgBorder.SetResourceReference(Border.BorderBrushProperty, "BorderSubtle");
+            imgBorder.Child = new Image
+            {
+                Source = _picturePreviewImage.Source,
+                Stretch = Stretch.Uniform
+            };
+            Grid.SetRow(imgBorder, 1);
+            stack.Children.Add(imgBorder);
+
+            ShowModal(stack, Math.Max(740, ActualWidth - 80));
         }
 
         private void ShowModal(UIElement content, double width)
