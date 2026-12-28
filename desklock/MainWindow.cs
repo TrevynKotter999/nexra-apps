@@ -98,6 +98,22 @@ namespace DeskLock
 
             SourceInitialized += (s, e) => ApplyWindows11Frame();
 
+            try
+            {
+                string exePath = System.Reflection.Assembly.GetExecutingAssembly().Location;
+                using (var ico = System.Drawing.Icon.ExtractAssociatedIcon(exePath))
+                {
+                    if (ico != null)
+                    {
+                        Icon = Imaging.CreateBitmapSourceFromHIcon(
+                            ico.Handle,
+                            Int32Rect.Empty,
+                            BitmapSizeOptions.FromEmptyOptions());
+                    }
+                }
+            }
+            catch { }
+
             _settings = PresetStore.LoadSettings();
 
             if (!_settings.ShortcutsCreated)
