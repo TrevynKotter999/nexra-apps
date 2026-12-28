@@ -2,38 +2,60 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Shell;
 
 namespace DeskLock
 {
     public class MainWindow : Window
     {
-        private static readonly Brush BgBlack = new SolidColorBrush(Color.FromRgb(0x00, 0x00, 0x00));
-        private static readonly Brush SurfaceBrush = new SolidColorBrush(Color.FromRgb(0x0F, 0x0F, 0x12));
-        private static readonly Brush SurfaceHoverBrush = new SolidColorBrush(Color.FromRgb(0x18, 0x18, 0x1C));
-        private static readonly Brush BorderBrushDim = new SolidColorBrush(Color.FromRgb(0x2A, 0x2A, 0x30));
+        private const int MaxPresets = 5;
+
+        private static readonly Brush BgBlack = new SolidColorBrush(Color.FromRgb(0x09, 0x09, 0x0B));
+        private static readonly Brush TitleBarBg = new SolidColorBrush(Color.FromRgb(0x09, 0x09, 0x0B));
+        private static readonly Brush Surface1 = new SolidColorBrush(Color.FromRgb(0x11, 0x11, 0x14));
+        private static readonly Brush Surface2 = new SolidColorBrush(Color.FromRgb(0x18, 0x18, 0x1D));
+        private static readonly Brush Surface3 = new SolidColorBrush(Color.FromRgb(0x22, 0x22, 0x28));
+        private static readonly Brush BorderSubtle = new SolidColorBrush(Color.FromRgb(0x27, 0x27, 0x2E));
         private static readonly Brush WhiteBrush = new SolidColorBrush(Color.FromRgb(0xFF, 0xFF, 0xFF));
-        private static readonly Brush MutedBrush = new SolidColorBrush(Color.FromRgb(0x9A, 0x9A, 0xA6));
-        private static readonly Brush BlackTextBrush = new SolidColorBrush(Color.FromRgb(0x00, 0x00, 0x00));
+        private static readonly Brush WhiteHover = new SolidColorBrush(Color.FromRgb(0xE4, 0xE4, 0xE7));
+        private static readonly Brush MutedBrush = new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x99));
+        private static readonly Brush BlackText = new SolidColorBrush(Color.FromRgb(0x09, 0x09, 0x0B));
+        private static readonly Brush CloseHoverBg = new SolidColorBrush(Color.FromRgb(0xC4, 0x2B, 0x1C));
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
         private List<LayoutPreset> _presets = new List<LayoutPreset>();
         private LayoutPreset _selected;
-        private AppSettings _settings;
+        private bool _viewingLive = true;
         private bool _showPicturePreview = true;
+        private AppSettings _settings;
+
+        private List<MonitorConfig> _liveMonitors = new List<MonitorConfig>();
+        private List<DesktopIconInfo> _liveIcons = new List<DesktopIconInfo>();
+        private List<WindowLayoutInfo> _liveWindows = new List<WindowLayoutInfo>();
+        private BitmapImage _livePreviewBmp;
 
         private StackPanel _presetListPanel;
+        private Border _liveCard;
+        private TextBlock _liveCardMeta;
+        private TextBlock _slotsLabel;
+        private Button _saveNewBtn;
         private TextBlock _liveSystemBadge;
         private TextBlock _statusText;
 
-        private Grid _detailPanel;
-        private Border _emptyStatePanel;
         private TextBlock _detailTitle;
         private TextBlock _detailMeta;
+        private Button _primaryActionBtn;
         private Canvas _monitorCanvas;
         private Image _picturePreviewImage;
         private TextBlock _noPictureText;
@@ -42,290 +64,396 @@ namespace DeskLock
         private Button _tabPictureBtn;
         private Button _tabMapBtn;
         private TextBlock _detailStats;
+        private Border _optionsCard;
         private CheckBox _chkMonitors;
         private CheckBox _chkIcons;
         private CheckBox _chkWindows;
+        private Button _updateBtn;
+        private Button _renameBtn;
+        private Button _deleteBtn;
+        private Button _refreshPreviewBtn;
 
         public MainWindow()
         {
             Title = "DeskLock";
-            Width = 980;
-            Height = 670;
-            MinWidth = 800;
-            MinHeight = 540;
+            Width = 1040;
+            Height = 700;
+            MinWidth = 860;
+            MinHeight = 580;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Background = BgBlack;
             Foreground = WhiteBrush;
-            FontFamily = new FontFamily("Segoe UI");
+            FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
+            WindowStyle = WindowStyle.None;
+
+            var chrome = new WindowChrome
+            {
+                CaptionHeight = 46,
+                CornerRadius = new CornerRadius(12),
+                GlassFrameThickness = new Thickness(0),
+                ResizeBorderThickness = new Thickness(6),
+                UseAeroCaptionButtons = false
+            };
+            WindowChrome.SetWindowChrome(this, chrome);
+
+            SourceInitialized += (s, e) => ApplyWindows11Frame();
 
             _settings = PresetStore.LoadSettings();
 
             BuildUi();
+            CaptureLiveState(true);
             LoadPresets();
-            RefreshLiveBadge();
 
             if (_settings.AutoCheckUpdates)
                 RunStartupAutoUpdateCheck();
         }
 
+        private void ApplyWindows11Frame()
+        {
+            try
+            {
+                var hwnd = new WindowInteropHelper(this).Handle;
+                int dark = 1;
+                DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int));
+                int round = 2;
+                DwmSetWindowAttribute(hwnd, 33, ref round, sizeof(int));
+            }
+            catch { }
+        }
+
         private void BuildUi()
         {
+            var outerBorder = new Border
+            {
+                Background = BgBlack,
+                BorderBrush = BorderSubtle,
+                BorderThickness = new Thickness(1)
+            };
+
             var root = new Grid();
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(46) });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            // Header
-            var header = new Border
+            // Windows 11 Custom Title Bar
+            var titleBar = new Border
             {
-                Background = BgBlack,
-                BorderBrush = BorderBrushDim,
+                Background = TitleBarBg,
+                BorderBrush = BorderSubtle,
                 BorderThickness = new Thickness(0, 0, 0, 1),
-                Padding = new Thickness(24, 16, 24, 16)
+                Padding = new Thickness(18, 0, 8, 0)
             };
-            var headerGrid = new Grid();
-            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var titleGrid = new Grid();
+            titleGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            titleGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             var brandStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             var logoBadge = new Border
             {
-                Width = 34,
-                Height = 34,
-                CornerRadius = new CornerRadius(9),
+                Width = 24,
+                Height = 24,
+                CornerRadius = new CornerRadius(6),
                 Background = WhiteBrush,
-                Margin = new Thickness(0, 0, 12, 0),
+                Margin = new Thickness(0, 0, 10, 0),
                 Child = new TextBlock
                 {
                     Text = "D",
-                    Foreground = BlackTextBrush,
+                    Foreground = BlackText,
                     FontWeight = FontWeights.Bold,
-                    FontSize = 18,
+                    FontSize = 13,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center
                 }
             };
-            var titleStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            titleStack.Children.Add(new TextBlock
-            {
-                Text = "DESKLOCK",
-                FontSize = 16,
-                FontWeight = FontWeights.Bold,
-                Foreground = WhiteBrush
-            });
-            titleStack.Children.Add(new TextBlock
-            {
-                Text = "Desktop & Monitor Layout Presets",
-                FontSize = 12,
-                Foreground = MutedBrush
-            });
             brandStack.Children.Add(logoBadge);
-            brandStack.Children.Add(titleStack);
+            brandStack.Children.Add(new TextBlock
+            {
+                Text = "DeskLock",
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = WhiteBrush,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            brandStack.Children.Add(new Border
+            {
+                Background = Surface2,
+                BorderBrush = BorderSubtle,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(99),
+                Padding = new Thickness(8, 2, 8, 2),
+                Margin = new Thickness(10, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock
+                {
+                    Text = "v" + AppUpdater.CurrentVersion,
+                    FontSize = 10,
+                    Foreground = MutedBrush
+                }
+            });
 
-            var rightHeader = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var titleRight = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             _liveSystemBadge = new TextBlock
             {
                 Text = "Detecting...",
                 Foreground = MutedBrush,
-                FontSize = 12,
+                FontSize = 11.5,
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 14, 0)
+                Margin = new Thickness(0, 0, 12, 0)
             };
-            var refreshBtn = CreateSecondaryButton("Refresh");
-            refreshBtn.Padding = new Thickness(12, 6, 12, 6);
-            refreshBtn.Margin = new Thickness(0, 0, 8, 0);
-            refreshBtn.Click += (s, e) =>
-            {
-                RefreshLiveBadge();
-                SetStatus("Refreshed current monitor and desktop icon counts.");
-            };
-            var settingsBtn = CreateSecondaryButton("Settings");
-            settingsBtn.Padding = new Thickness(12, 6, 12, 6);
+
+            var settingsBtn = CreateGhostButton("Settings");
+            settingsBtn.Padding = new Thickness(10, 5, 10, 5);
+            settingsBtn.Margin = new Thickness(0, 0, 10, 0);
+            WindowChrome.SetIsHitTestVisibleInChrome(settingsBtn, true);
             settingsBtn.Click += (s, e) => OpenSettingsDialog();
 
-            rightHeader.Children.Add(_liveSystemBadge);
-            rightHeader.Children.Add(refreshBtn);
-            rightHeader.Children.Add(settingsBtn);
+            var minBtn = CreateCaptionButton("—", false);
+            minBtn.Click += (s, e) => WindowState = WindowState.Minimized;
+            var maxBtn = CreateCaptionButton("□", false);
+            maxBtn.Click += (s, e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+            var closeBtn = CreateCaptionButton("✕", true);
+            closeBtn.Click += (s, e) => Close();
+
+            titleRight.Children.Add(_liveSystemBadge);
+            titleRight.Children.Add(settingsBtn);
+            titleRight.Children.Add(minBtn);
+            titleRight.Children.Add(maxBtn);
+            titleRight.Children.Add(closeBtn);
 
             Grid.SetColumn(brandStack, 0);
-            Grid.SetColumn(rightHeader, 1);
-            headerGrid.Children.Add(brandStack);
-            headerGrid.Children.Add(rightHeader);
-            header.Child = headerGrid;
-            Grid.SetRow(header, 0);
-            root.Children.Add(header);
+            Grid.SetColumn(titleRight, 1);
+            titleGrid.Children.Add(brandStack);
+            titleGrid.Children.Add(titleRight);
+            titleBar.Child = titleGrid;
+            Grid.SetRow(titleBar, 0);
+            root.Children.Add(titleBar);
 
             // Body
-            var body = new Grid { Margin = new Thickness(24, 20, 24, 16) };
-            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(320) });
-            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
+            var body = new Grid { Margin = new Thickness(20, 18, 20, 16) };
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(310) });
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
             body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            // Left column
+            // Left Sidebar
             var leftCol = new Grid();
+            leftCol.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             leftCol.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             leftCol.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             leftCol.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-            var saveNewBtn = CreatePrimaryButton("+ Save Current Layout");
-            saveNewBtn.Padding = new Thickness(16, 12, 16, 12);
-            saveNewBtn.FontSize = 14;
-            saveNewBtn.Click += (s, e) => PromptAndSaveNewPreset();
-            Grid.SetRow(saveNewBtn, 0);
-            leftCol.Children.Add(saveNewBtn);
+            _saveNewBtn = CreatePrimaryButton("+  Save Current Layout");
+            _saveNewBtn.Padding = new Thickness(16, 11, 16, 11);
+            _saveNewBtn.FontSize = 13.5;
+            _saveNewBtn.Click += (s, e) => PromptAndSaveNewPreset();
+            Grid.SetRow(_saveNewBtn, 0);
+            leftCol.Children.Add(_saveNewBtn);
 
-            var listLabel = new TextBlock
+            // Live Current Layout Card
+            _liveCard = new Border
             {
-                Text = "SAVED PRESETS",
+                Background = Surface2,
+                BorderBrush = WhiteBrush,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(12),
+                Margin = new Thickness(0, 14, 0, 4),
+                Cursor = Cursors.Hand
+            };
+            var liveGrid = new Grid();
+            liveGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            liveGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            liveGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var liveDot = new Border
+            {
+                Width = 10,
+                Height = 10,
+                CornerRadius = new CornerRadius(5),
+                Background = WhiteBrush,
+                Margin = new Thickness(2, 0, 10, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            var liveInfo = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            liveInfo.Children.Add(new TextBlock
+            {
+                Text = "Current App Layout",
+                Foreground = WhiteBrush,
+                FontSize = 13.5,
+                FontWeight = FontWeights.SemiBold
+            });
+            _liveCardMeta = new TextBlock
+            {
+                Text = "Live desktop & monitors",
                 Foreground = MutedBrush,
                 FontSize = 11,
-                FontWeight = FontWeights.SemiBold,
-                Margin = new Thickness(2, 18, 0, 10)
+                Margin = new Thickness(0, 2, 0, 0)
             };
-            Grid.SetRow(listLabel, 1);
-            leftCol.Children.Add(listLabel);
+            liveInfo.Children.Add(_liveCardMeta);
 
-            var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            var livePill = new Border
+            {
+                Background = WhiteBrush,
+                CornerRadius = new CornerRadius(99),
+                Padding = new Thickness(8, 2, 8, 2),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock
+                {
+                    Text = "LIVE",
+                    Foreground = BlackText,
+                    FontSize = 10,
+                    FontWeight = FontWeights.Bold
+                }
+            };
+
+            Grid.SetColumn(liveDot, 0);
+            Grid.SetColumn(liveInfo, 1);
+            Grid.SetColumn(livePill, 2);
+            liveGrid.Children.Add(liveDot);
+            liveGrid.Children.Add(liveInfo);
+            liveGrid.Children.Add(livePill);
+            _liveCard.Child = liveGrid;
+            _liveCard.MouseLeftButtonUp += (s, e) =>
+            {
+                _viewingLive = true;
+                CaptureLiveState(true);
+                RenderSidebar();
+                RenderDetail();
+            };
+            Grid.SetRow(_liveCard, 1);
+            leftCol.Children.Add(_liveCard);
+
+            _slotsLabel = new TextBlock
+            {
+                Text = "SAVED PRESETS (0 / 5)",
+                Foreground = MutedBrush,
+                FontSize = 10.5,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(2, 16, 0, 8)
+            };
+            Grid.SetRow(_slotsLabel, 2);
+            leftCol.Children.Add(_slotsLabel);
+
+            var scroll = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+            };
             _presetListPanel = new StackPanel();
             scroll.Content = _presetListPanel;
-            Grid.SetRow(scroll, 2);
+            Grid.SetRow(scroll, 3);
             leftCol.Children.Add(scroll);
 
             Grid.SetColumn(leftCol, 0);
             body.Children.Add(leftCol);
 
-            // Right column
-            var rightHost = new Grid();
+            // Right Detail Area
+            var detailGrid = new Grid();
+            detailGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            detailGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            detailGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            _emptyStatePanel = new Border
-            {
-                Background = SurfaceBrush,
-                BorderBrush = BorderBrushDim,
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(14),
-                Padding = new Thickness(32)
-            };
-            var emptyStack = new StackPanel
-            {
-                VerticalAlignment = VerticalAlignment.Center,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                MaxWidth = 390
-            };
-            emptyStack.Children.Add(new TextBlock
-            {
-                Text = "No preset selected",
-                FontSize = 20,
-                FontWeight = FontWeights.Bold,
-                Foreground = WhiteBrush,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 0, 0, 8)
-            });
-            emptyStack.Children.Add(new TextBlock
-            {
-                Text = "Save your monitor arrangement, desktop icon positions, open windows, and a picture preview. Switch between Mom's and Dad's setups in one click.",
-                FontSize = 13,
-                Foreground = MutedBrush,
-                TextWrapping = TextWrapping.Wrap,
-                TextAlignment = TextAlignment.Center,
-                Margin = new Thickness(0, 0, 0, 20)
-            });
-            var emptySaveBtn = CreatePrimaryButton("Save Current Setup");
-            emptySaveBtn.HorizontalAlignment = HorizontalAlignment.Center;
-            emptySaveBtn.Click += (s, e) => PromptAndSaveNewPreset();
-            emptyStack.Children.Add(emptySaveBtn);
-            _emptyStatePanel.Child = emptyStack;
-
-            _detailPanel = new Grid { Visibility = Visibility.Collapsed };
-            _detailPanel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            _detailPanel.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            _detailPanel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-            // Detail Header Card
+            // Top Header Card
             var detailTop = new Border
             {
-                Background = SurfaceBrush,
-                BorderBrush = BorderBrushDim,
+                Background = Surface1,
+                BorderBrush = BorderSubtle,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(14),
-                Padding = new Thickness(20),
+                Padding = new Thickness(20, 16, 20, 16),
                 Margin = new Thickness(0, 0, 0, 14)
             };
             var topGrid = new Grid();
             topGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             topGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            var metaStack = new StackPanel();
+            var metaStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             _detailTitle = new TextBlock
             {
-                Text = "Preset Name",
-                FontSize = 22,
+                Text = "Current App Layout",
+                FontSize = 20,
                 FontWeight = FontWeights.Bold,
                 Foreground = WhiteBrush
             };
             _detailMeta = new TextBlock
             {
-                Text = "Updated",
+                Text = "Live snapshot of your monitors, icons, and open apps",
                 FontSize = 12,
                 Foreground = MutedBrush,
-                Margin = new Thickness(0, 4, 0, 0)
+                Margin = new Thickness(0, 3, 0, 0)
             };
             metaStack.Children.Add(_detailTitle);
             metaStack.Children.Add(_detailMeta);
 
-            var applyBigBtn = CreatePrimaryButton("Apply Preset");
-            applyBigBtn.Padding = new Thickness(20, 11, 20, 11);
-            applyBigBtn.FontSize = 14;
-            applyBigBtn.VerticalAlignment = VerticalAlignment.Center;
-            applyBigBtn.Click += (s, e) => ApplySelectedPreset();
+            _primaryActionBtn = CreatePrimaryButton("Save as Preset");
+            _primaryActionBtn.Padding = new Thickness(18, 10, 18, 10);
+            _primaryActionBtn.FontSize = 13;
+            _primaryActionBtn.VerticalAlignment = VerticalAlignment.Center;
+            _primaryActionBtn.Click += (s, e) =>
+            {
+                if (_viewingLive) PromptAndSaveNewPreset();
+                else ApplySelectedPreset();
+            };
 
             Grid.SetColumn(metaStack, 0);
-            Grid.SetColumn(applyBigBtn, 1);
+            Grid.SetColumn(_primaryActionBtn, 1);
             topGrid.Children.Add(metaStack);
-            topGrid.Children.Add(applyBigBtn);
+            topGrid.Children.Add(_primaryActionBtn);
             detailTop.Child = topGrid;
             Grid.SetRow(detailTop, 0);
-            _detailPanel.Children.Add(detailTop);
+            detailGrid.Children.Add(detailTop);
 
-            // Preview Card (Picture Preview + Monitor Map toggle)
+            // Preview Card
             var previewCard = new Border
             {
-                Background = SurfaceBrush,
-                BorderBrush = BorderBrushDim,
+                Background = Surface1,
+                BorderBrush = BorderSubtle,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(14),
                 Padding = new Thickness(18),
                 Margin = new Thickness(0, 0, 0, 14)
             };
-            var previewGrid = new Grid();
-            previewGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            previewGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            previewGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var previewLayout = new Grid();
+            previewLayout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            previewLayout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            previewLayout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            var previewHeader = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+            var previewHeader = new Grid { Margin = new Thickness(0, 0, 0, 12) };
             previewHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             previewHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             var previewLabel = new TextBlock
             {
-                Text = "PRESET PREVIEW",
-                FontSize = 11,
+                Text = "LAYOUT PREVIEW",
+                FontSize = 10.5,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = MutedBrush,
                 VerticalAlignment = VerticalAlignment.Center
             };
 
             var tabsStack = new StackPanel { Orientation = Orientation.Horizontal };
-            _tabPictureBtn = CreateSecondaryButton("Picture Preview");
-            _tabPictureBtn.Padding = new Thickness(10, 4, 10, 4);
-            _tabPictureBtn.FontSize = 11;
+            _refreshPreviewBtn = CreateGhostButton("Refresh");
+            _refreshPreviewBtn.Padding = new Thickness(10, 5, 10, 5);
+            _refreshPreviewBtn.FontSize = 11.5;
+            _refreshPreviewBtn.Margin = new Thickness(0, 0, 8, 0);
+            _refreshPreviewBtn.Click += (s, e) =>
+            {
+                CaptureLiveState(true);
+                RenderSidebar();
+                RenderDetail();
+                SetStatus("Refreshed live desktop preview.");
+            };
+
+            _tabPictureBtn = CreateGhostButton("Picture Preview");
+            _tabPictureBtn.Padding = new Thickness(12, 5, 12, 5);
+            _tabPictureBtn.FontSize = 11.5;
             _tabPictureBtn.Margin = new Thickness(0, 0, 6, 0);
             _tabPictureBtn.Click += (s, e) => { _showPicturePreview = true; UpdatePreviewTabs(); };
 
-            _tabMapBtn = CreateSecondaryButton("Monitor Map");
-            _tabMapBtn.Padding = new Thickness(10, 4, 10, 4);
-            _tabMapBtn.FontSize = 11;
+            _tabMapBtn = CreateGhostButton("Monitor Map");
+            _tabMapBtn.Padding = new Thickness(12, 5, 12, 5);
+            _tabMapBtn.FontSize = 11.5;
             _tabMapBtn.Click += (s, e) => { _showPicturePreview = false; UpdatePreviewTabs(); };
 
+            tabsStack.Children.Add(_refreshPreviewBtn);
             tabsStack.Children.Add(_tabPictureBtn);
             tabsStack.Children.Add(_tabMapBtn);
 
@@ -334,16 +462,14 @@ namespace DeskLock
             previewHeader.Children.Add(previewLabel);
             previewHeader.Children.Add(tabsStack);
             Grid.SetRow(previewHeader, 0);
-            previewGrid.Children.Add(previewHeader);
+            previewLayout.Children.Add(previewHeader);
 
-            // Preview Host
             var previewStage = new Grid();
-
             _pictureHost = new Grid();
             var picBorder = new Border
             {
                 Background = BgBlack,
-                BorderBrush = BorderBrushDim,
+                BorderBrush = BorderSubtle,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(10),
                 ClipToBounds = true
@@ -357,7 +483,7 @@ namespace DeskLock
             };
             _noPictureText = new TextBlock
             {
-                Text = "No picture preview saved for this preset yet. Click Update to capture one.",
+                Text = "No picture preview captured yet. Click Update to capture one.",
                 Foreground = MutedBrush,
                 FontSize = 12,
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -373,12 +499,12 @@ namespace DeskLock
             {
                 ClipToBounds = true,
                 Background = BgBlack,
-                MinHeight = 180
+                MinHeight = 190
             };
             _canvasHost = new Border
             {
                 Background = BgBlack,
-                BorderBrush = BorderBrushDim,
+                BorderBrush = BorderSubtle,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(10),
                 Child = _monitorCanvas,
@@ -388,7 +514,7 @@ namespace DeskLock
             previewStage.Children.Add(_pictureHost);
             previewStage.Children.Add(_canvasHost);
             Grid.SetRow(previewStage, 1);
-            previewGrid.Children.Add(previewStage);
+            previewLayout.Children.Add(previewStage);
 
             _detailStats = new TextBlock
             {
@@ -398,29 +524,29 @@ namespace DeskLock
                 Margin = new Thickness(0, 10, 0, 0)
             };
             Grid.SetRow(_detailStats, 2);
-            previewGrid.Children.Add(_detailStats);
+            previewLayout.Children.Add(_detailStats);
 
-            previewCard.Child = previewGrid;
+            previewCard.Child = previewLayout;
             Grid.SetRow(previewCard, 1);
-            _detailPanel.Children.Add(previewCard);
+            detailGrid.Children.Add(previewCard);
 
-            // Bottom Options & Management Card
-            var bottomCard = new Border
+            // Bottom Options Card
+            _optionsCard = new Border
             {
-                Background = SurfaceBrush,
-                BorderBrush = BorderBrushDim,
+                Background = Surface1,
+                BorderBrush = BorderSubtle,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(14),
-                Padding = new Thickness(18)
+                Padding = new Thickness(18, 14, 18, 14)
             };
             var bottomGrid = new Grid();
             bottomGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             bottomGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             var checksPanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            _chkMonitors = CreateStyledCheckBox("Monitor Layout");
-            _chkIcons = CreateStyledCheckBox("Desktop Icons");
-            _chkWindows = CreateStyledCheckBox("Open Windows");
+            _chkMonitors = CreateToggleSwitch("Monitors");
+            _chkIcons = CreateToggleSwitch("Desktop Icons");
+            _chkWindows = CreateToggleSwitch("App Windows");
             _chkMonitors.Checked += OnOptionChanged;
             _chkMonitors.Unchecked += OnOptionChanged;
             _chkIcons.Checked += OnOptionChanged;
@@ -432,33 +558,31 @@ namespace DeskLock
             checksPanel.Children.Add(_chkWindows);
 
             var managePanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            var updateBtn = CreateSecondaryButton("Update");
-            updateBtn.Margin = new Thickness(0, 0, 8, 0);
-            updateBtn.Click += (s, e) => UpdateSelectedPreset();
+            _updateBtn = CreateGhostButton("Update");
+            _updateBtn.Margin = new Thickness(0, 0, 8, 0);
+            _updateBtn.Click += (s, e) => UpdateSelectedPreset();
 
-            var renameBtn = CreateSecondaryButton("Rename");
-            renameBtn.Margin = new Thickness(0, 0, 8, 0);
-            renameBtn.Click += (s, e) => RenameSelectedPreset();
+            _renameBtn = CreateGhostButton("Rename");
+            _renameBtn.Margin = new Thickness(0, 0, 8, 0);
+            _renameBtn.Click += (s, e) => RenameSelectedPreset();
 
-            var deleteBtn = CreateSecondaryButton("Delete");
-            deleteBtn.Click += (s, e) => DeleteSelectedPreset();
+            _deleteBtn = CreateGhostButton("Delete");
+            _deleteBtn.Click += (s, e) => DeleteSelectedPreset();
 
-            managePanel.Children.Add(updateBtn);
-            managePanel.Children.Add(renameBtn);
-            managePanel.Children.Add(deleteBtn);
+            managePanel.Children.Add(_updateBtn);
+            managePanel.Children.Add(_renameBtn);
+            managePanel.Children.Add(_deleteBtn);
 
             Grid.SetColumn(checksPanel, 0);
             Grid.SetColumn(managePanel, 1);
             bottomGrid.Children.Add(checksPanel);
             bottomGrid.Children.Add(managePanel);
-            bottomCard.Child = bottomGrid;
-            Grid.SetRow(bottomCard, 2);
-            _detailPanel.Children.Add(bottomCard);
+            _optionsCard.Child = bottomGrid;
+            Grid.SetRow(_optionsCard, 2);
+            detailGrid.Children.Add(_optionsCard);
 
-            rightHost.Children.Add(_emptyStatePanel);
-            rightHost.Children.Add(_detailPanel);
-            Grid.SetColumn(rightHost, 2);
-            body.Children.Add(rightHost);
+            Grid.SetColumn(detailGrid, 2);
+            body.Children.Add(detailGrid);
 
             Grid.SetRow(body, 1);
             root.Children.Add(body);
@@ -467,87 +591,219 @@ namespace DeskLock
             var statusBar = new Border
             {
                 Background = BgBlack,
-                BorderBrush = BorderBrushDim,
+                BorderBrush = BorderSubtle,
                 BorderThickness = new Thickness(0, 1, 0, 0),
-                Padding = new Thickness(24, 10, 24, 10)
+                Padding = new Thickness(20, 9, 20, 9)
             };
             _statusText = new TextBlock
             {
-                Text = "Ready. Click a preset to restore your monitor layout and desktop icons.",
+                Text = "Ready. Viewing your current live desktop & monitor layout.",
                 Foreground = MutedBrush,
-                FontSize = 12
+                FontSize = 11.5
             };
             statusBar.Child = _statusText;
             Grid.SetRow(statusBar, 2);
             root.Children.Add(statusBar);
 
-            Content = root;
+            outerBorder.Child = root;
+            Content = outerBorder;
             SizeChanged += (s, e) => DrawMonitorPreview();
             UpdatePreviewTabs();
+        }
+
+        private Button CreateCaptionButton(string symbol, bool isClose)
+        {
+            var btn = new Button
+            {
+                Content = symbol,
+                Width = 38,
+                Height = 32,
+                FontSize = 11,
+                Foreground = WhiteBrush,
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Cursor = Cursors.Hand
+            };
+            WindowChrome.SetIsHitTestVisibleInChrome(btn, true);
+
+            var template = new ControlTemplate(typeof(Button));
+            var border = new FrameworkElementFactory(typeof(Border));
+            border.Name = "bd";
+            border.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
+            var cp = new FrameworkElementFactory(typeof(ContentPresenter));
+            cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+            border.AppendChild(cp);
+            template.VisualTree = border;
+
+            var hoverTrigger = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+            hoverTrigger.Setters.Add(new Setter(Border.BackgroundProperty, isClose ? CloseHoverBg : Surface2, "bd"));
+            template.Triggers.Add(hoverTrigger);
+
+            btn.Template = template;
+            return btn;
+        }
+
+        private Button CreatePrimaryButton(string text)
+        {
+            var btn = new Button
+            {
+                Content = text,
+                Foreground = BlackText,
+                FontWeight = FontWeights.SemiBold,
+                Padding = new Thickness(16, 9, 16, 9),
+                Cursor = Cursors.Hand
+            };
+
+            var template = new ControlTemplate(typeof(Button));
+            var border = new FrameworkElementFactory(typeof(Border));
+            border.Name = "bd";
+            border.SetValue(Border.BackgroundProperty, WhiteBrush);
+            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
+            border.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
+            var cp = new FrameworkElementFactory(typeof(ContentPresenter));
+            cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+            border.AppendChild(cp);
+            template.VisualTree = border;
+
+            var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+            hover.Setters.Add(new Setter(Border.BackgroundProperty, WhiteHover, "bd"));
+            template.Triggers.Add(hover);
+
+            var disabled = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
+            disabled.Setters.Add(new Setter(Border.BackgroundProperty, Surface3, "bd"));
+            disabled.Setters.Add(new Setter(Control.ForegroundProperty, MutedBrush));
+            template.Triggers.Add(disabled);
+
+            btn.Template = template;
+            return btn;
+        }
+
+        private Button CreateGhostButton(string text)
+        {
+            var btn = new Button
+            {
+                Content = text,
+                Foreground = WhiteBrush,
+                FontWeight = FontWeights.Medium,
+                Padding = new Thickness(12, 7, 12, 7),
+                Cursor = Cursors.Hand
+            };
+
+            var template = new ControlTemplate(typeof(Button));
+            var border = new FrameworkElementFactory(typeof(Border));
+            border.Name = "bd";
+            border.SetValue(Border.BackgroundProperty, Surface2);
+            border.SetValue(Border.BorderBrushProperty, BorderSubtle);
+            border.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
+            border.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
+            var cp = new FrameworkElementFactory(typeof(ContentPresenter));
+            cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+            border.AppendChild(cp);
+            template.VisualTree = border;
+
+            var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+            hover.Setters.Add(new Setter(Border.BackgroundProperty, Surface3, "bd"));
+            template.Triggers.Add(hover);
+
+            btn.Template = template;
+            return btn;
+        }
+
+        private CheckBox CreateToggleSwitch(string label)
+        {
+            var chk = new CheckBox
+            {
+                Content = label,
+                Foreground = WhiteBrush,
+                FontSize = 12,
+                Margin = new Thickness(0, 0, 18, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Cursor = Cursors.Hand
+            };
+
+            var template = new ControlTemplate(typeof(CheckBox));
+            var row = new FrameworkElementFactory(typeof(StackPanel));
+            row.SetValue(StackPanel.OrientationProperty, Orientation.Horizontal);
+
+            var track = new FrameworkElementFactory(typeof(Border));
+            track.Name = "track";
+            track.SetValue(FrameworkElement.WidthProperty, 36.0);
+            track.SetValue(FrameworkElement.HeightProperty, 20.0);
+            track.SetValue(Border.CornerRadiusProperty, new CornerRadius(10));
+            track.SetValue(Border.BackgroundProperty, Surface3);
+            track.SetValue(Border.BorderBrushProperty, BorderSubtle);
+            track.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+            track.SetValue(Border.PaddingProperty, new Thickness(2));
+
+            var knob = new FrameworkElementFactory(typeof(Border));
+            knob.Name = "knob";
+            knob.SetValue(FrameworkElement.WidthProperty, 14.0);
+            knob.SetValue(FrameworkElement.HeightProperty, 14.0);
+            knob.SetValue(Border.CornerRadiusProperty, new CornerRadius(7));
+            knob.SetValue(Border.BackgroundProperty, MutedBrush);
+            knob.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Left);
+            track.AppendChild(knob);
+
+            var txt = new FrameworkElementFactory(typeof(ContentPresenter));
+            txt.SetValue(FrameworkElement.MarginProperty, new Thickness(8, 0, 0, 0));
+            txt.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+
+            row.AppendChild(track);
+            row.AppendChild(txt);
+            template.VisualTree = row;
+
+            var checkedTrigger = new Trigger { Property = ToggleButton.IsCheckedProperty, Value = true };
+            checkedTrigger.Setters.Add(new Setter(Border.BackgroundProperty, WhiteBrush, "track"));
+            checkedTrigger.Setters.Add(new Setter(Border.BorderBrushProperty, WhiteBrush, "track"));
+            checkedTrigger.Setters.Add(new Setter(Border.BackgroundProperty, BlackText, "knob"));
+            checkedTrigger.Setters.Add(new Setter(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Right, "knob"));
+            template.Triggers.Add(checkedTrigger);
+
+            chk.Template = template;
+            return chk;
         }
 
         private void UpdatePreviewTabs()
         {
             if (_showPicturePreview)
             {
-                _tabPictureBtn.Background = WhiteBrush;
-                _tabPictureBtn.Foreground = BlackTextBrush;
-                _tabMapBtn.Background = SurfaceHoverBrush;
-                _tabMapBtn.Foreground = WhiteBrush;
+                ApplyTabVisual(_tabPictureBtn, true);
+                ApplyTabVisual(_tabMapBtn, false);
                 _pictureHost.Visibility = Visibility.Visible;
                 _canvasHost.Visibility = Visibility.Collapsed;
             }
             else
             {
-                _tabMapBtn.Background = WhiteBrush;
-                _tabMapBtn.Foreground = BlackTextBrush;
-                _tabPictureBtn.Background = SurfaceHoverBrush;
-                _tabPictureBtn.Foreground = WhiteBrush;
+                ApplyTabVisual(_tabPictureBtn, false);
+                ApplyTabVisual(_tabMapBtn, true);
                 _pictureHost.Visibility = Visibility.Collapsed;
                 _canvasHost.Visibility = Visibility.Visible;
                 Dispatcher.BeginInvoke(new Action(DrawMonitorPreview));
             }
         }
 
-        private Button CreatePrimaryButton(string text)
+        private void ApplyTabVisual(Button btn, bool active)
         {
-            return new Button
-            {
-                Content = text,
-                Background = WhiteBrush,
-                Foreground = BlackTextBrush,
-                BorderThickness = new Thickness(0),
-                FontWeight = FontWeights.SemiBold,
-                Padding = new Thickness(16, 9, 16, 9),
-                Cursor = Cursors.Hand
-            };
-        }
-
-        private Button CreateSecondaryButton(string text)
-        {
-            return new Button
-            {
-                Content = text,
-                Background = SurfaceHoverBrush,
-                Foreground = WhiteBrush,
-                BorderBrush = BorderBrushDim,
-                BorderThickness = new Thickness(1),
-                FontWeight = FontWeights.Medium,
-                Padding = new Thickness(12, 7, 12, 7),
-                Cursor = Cursors.Hand
-            };
-        }
-
-        private CheckBox CreateStyledCheckBox(string label)
-        {
-            return new CheckBox
-            {
-                Content = label,
-                Foreground = WhiteBrush,
-                FontSize = 12,
-                Margin = new Thickness(0, 0, 14, 0),
-                VerticalAlignment = VerticalAlignment.Center
-            };
+            var template = new ControlTemplate(typeof(Button));
+            var border = new FrameworkElementFactory(typeof(Border));
+            border.Name = "bd";
+            border.SetValue(Border.BackgroundProperty, active ? WhiteBrush : Surface2);
+            border.SetValue(Border.BorderBrushProperty, active ? WhiteBrush : BorderSubtle);
+            border.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
+            border.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
+            var cp = new FrameworkElementFactory(typeof(ContentPresenter));
+            cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+            border.AppendChild(cp);
+            template.VisualTree = border;
+            btn.Template = template;
+            btn.Foreground = active ? BlackText : WhiteBrush;
         }
 
         private void SetStatus(string msg)
@@ -555,13 +811,27 @@ namespace DeskLock
             _statusText.Text = msg;
         }
 
-        private void RefreshLiveBadge()
+        private void CaptureLiveState(bool captureScreenshot)
         {
-            var monitors = MonitorManager.CaptureCurrent();
-            var icons = DesktopIconManager.CaptureCurrent();
-            _liveSystemBadge.Text = string.Format("{0} Monitor{1} · {2} Desktop Icon{3}",
-                monitors.Count, monitors.Count == 1 ? "" : "s",
-                icons.Count, icons.Count == 1 ? "" : "s");
+            _liveMonitors = MonitorManager.CaptureCurrent();
+            _liveIcons = DesktopIconManager.CaptureCurrent();
+            _liveWindows = WindowLayoutManager.CaptureCurrent();
+
+            _liveSystemBadge.Text = string.Format("{0} Monitor{1} · {2} Icons · {3} Apps",
+                _liveMonitors.Count, _liveMonitors.Count == 1 ? "" : "s",
+                _liveIcons.Count, _liveWindows.Count);
+
+            if (_liveCardMeta != null)
+            {
+                _liveCardMeta.Text = string.Format("{0} monitors · {1} icons · {2} apps",
+                    _liveMonitors.Count, _liveIcons.Count, _liveWindows.Count);
+            }
+
+            if (captureScreenshot)
+            {
+                string path = PreviewCapture.CaptureVirtualDesktop("live_preview");
+                _livePreviewBmp = LoadImageNoLock(path);
+            }
         }
 
         private BitmapImage LoadImageNoLock(string path)
@@ -586,30 +856,36 @@ namespace DeskLock
         private void LoadPresets()
         {
             _presets = PresetStore.LoadAll();
-            if (_presets.Count > 0 && _selected == null)
-                _selected = _presets[0];
-            RenderPresetList();
+            RenderSidebar();
             RenderDetail();
         }
 
-        private void RenderPresetList()
+        private void RenderSidebar()
         {
+            _slotsLabel.Text = string.Format("SAVED PRESETS ({0} / {1})", _presets.Count, MaxPresets);
+            _saveNewBtn.IsEnabled = _presets.Count < MaxPresets;
+            _saveNewBtn.Content = _presets.Count < MaxPresets ? "+  Save Current Layout" : "5 / 5 Preset Slots Used";
+
+            _liveCard.Background = _viewingLive ? Surface2 : Surface1;
+            _liveCard.BorderBrush = _viewingLive ? WhiteBrush : BorderSubtle;
+
             _presetListPanel.Children.Clear();
 
             if (_presets.Count == 0)
             {
                 _presetListPanel.Children.Add(new Border
                 {
-                    Background = SurfaceBrush,
-                    BorderBrush = BorderBrushDim,
+                    Background = Surface1,
+                    BorderBrush = BorderSubtle,
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(10),
-                    Padding = new Thickness(16),
+                    Padding = new Thickness(14),
                     Child = new TextBlock
                     {
-                        Text = "No presets saved yet.",
+                        Text = "No presets saved yet. Save up to 5 setups.",
                         Foreground = MutedBrush,
-                        FontSize = 13
+                        FontSize = 12.5,
+                        TextWrapping = TextWrapping.Wrap
                     }
                 });
                 return;
@@ -617,15 +893,15 @@ namespace DeskLock
 
             foreach (var preset in _presets)
             {
-                bool isSelected = _selected != null && _selected.Id == preset.Id;
+                bool isSelected = !_viewingLive && _selected != null && _selected.Id == preset.Id;
                 var card = new Border
                 {
-                    Background = isSelected ? SurfaceHoverBrush : SurfaceBrush,
-                    BorderBrush = isSelected ? WhiteBrush : BorderBrushDim,
+                    Background = isSelected ? Surface2 : Surface1,
+                    BorderBrush = isSelected ? WhiteBrush : BorderSubtle,
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(12),
-                    Padding = new Thickness(12),
-                    Margin = new Thickness(0, 0, 0, 10),
+                    Padding = new Thickness(11),
+                    Margin = new Thickness(0, 0, 0, 8),
                     Cursor = Cursors.Hand
                 };
 
@@ -637,11 +913,11 @@ namespace DeskLock
                 var thumbImg = LoadImageNoLock(preset.PreviewImagePath);
                 var thumbBox = new Border
                 {
-                    Width = 50,
-                    Height = 32,
+                    Width = 48,
+                    Height = 30,
                     CornerRadius = new CornerRadius(6),
                     Background = BgBlack,
-                    BorderBrush = BorderBrushDim,
+                    BorderBrush = BorderSubtle,
                     BorderThickness = new Thickness(1),
                     Margin = new Thickness(0, 0, 10, 0),
                     ClipToBounds = true,
@@ -669,30 +945,32 @@ namespace DeskLock
                 {
                     Text = preset.Name,
                     Foreground = WhiteBrush,
-                    FontSize = 14,
+                    FontSize = 13.5,
                     FontWeight = FontWeights.SemiBold,
                     TextTrimming = TextTrimming.CharacterEllipsis
                 });
                 info.Children.Add(new TextBlock
                 {
-                    Text = string.Format("{0} monitors · {1} icons",
+                    Text = string.Format("{0}M · {1} icons · {2} apps",
                         preset.Monitors != null ? preset.Monitors.Count : 0,
-                        preset.Icons != null ? preset.Icons.Count : 0),
+                        preset.Icons != null ? preset.Icons.Count : 0,
+                        preset.Windows != null ? preset.Windows.Count : 0),
                     Foreground = MutedBrush,
                     FontSize = 11,
                     Margin = new Thickness(0, 2, 0, 0)
                 });
 
                 var quickApply = CreatePrimaryButton("Apply");
-                quickApply.Padding = new Thickness(12, 6, 12, 6);
-                quickApply.FontSize = 12;
+                quickApply.Padding = new Thickness(11, 5, 11, 5);
+                quickApply.FontSize = 11.5;
                 quickApply.VerticalAlignment = VerticalAlignment.Center;
                 var captured = preset;
                 quickApply.Click += (s, e) =>
                 {
                     e.Handled = true;
+                    _viewingLive = false;
                     _selected = captured;
-                    RenderPresetList();
+                    RenderSidebar();
                     RenderDetail();
                     ApplySelectedPreset();
                 };
@@ -707,8 +985,9 @@ namespace DeskLock
 
                 card.MouseLeftButtonUp += (s, e) =>
                 {
+                    _viewingLive = false;
                     _selected = captured;
-                    RenderPresetList();
+                    RenderSidebar();
                     RenderDetail();
                 };
 
@@ -718,18 +997,45 @@ namespace DeskLock
 
         private void RenderDetail()
         {
-            if (_selected == null)
+            if (_viewingLive || _selected == null)
             {
-                _emptyStatePanel.Visibility = Visibility.Visible;
-                _detailPanel.Visibility = Visibility.Collapsed;
+                _viewingLive = true;
+                _detailTitle.Text = "Current App Layout (Live)";
+                _detailMeta.Text = "Live preview of your monitors, desktop icons, and open app windows";
+                _primaryActionBtn.Content = _presets.Count < MaxPresets ? "Save as Preset" : "5 / 5 Slots Full";
+                _primaryActionBtn.IsEnabled = _presets.Count < MaxPresets;
+                _refreshPreviewBtn.Visibility = Visibility.Visible;
+                _optionsCard.Visibility = Visibility.Collapsed;
+
+                if (_livePreviewBmp != null)
+                {
+                    _picturePreviewImage.Source = _livePreviewBmp;
+                    _picturePreviewImage.Visibility = Visibility.Visible;
+                    _noPictureText.Visibility = Visibility.Collapsed;
+                }
+                else
+                {
+                    _picturePreviewImage.Source = null;
+                    _picturePreviewImage.Visibility = Visibility.Collapsed;
+                    _noPictureText.Visibility = Visibility.Visible;
+                }
+
+                string appNames = _liveWindows.Count > 0
+                    ? string.Join(", ", _liveWindows.Select(w => w.ProcessName).Distinct().Take(5))
+                    : "none";
+                _detailStats.Text = string.Format("Live: {0} monitor(s) · {1} desktop icon(s) · {2} open window(s) ({3})",
+                    _liveMonitors.Count, _liveIcons.Count, _liveWindows.Count, appNames);
+
+                Dispatcher.BeginInvoke(new Action(DrawMonitorPreview));
                 return;
             }
 
-            _emptyStatePanel.Visibility = Visibility.Collapsed;
-            _detailPanel.Visibility = Visibility.Visible;
-
             _detailTitle.Text = _selected.Name;
             _detailMeta.Text = "Last updated " + (_selected.UpdatedAt ?? _selected.CreatedAt ?? "just now");
+            _primaryActionBtn.Content = "Apply Preset";
+            _primaryActionBtn.IsEnabled = true;
+            _refreshPreviewBtn.Visibility = Visibility.Collapsed;
+            _optionsCard.Visibility = Visibility.Visible;
 
             _chkMonitors.IsChecked = _selected.IncludeMonitors;
             _chkIcons.IsChecked = _selected.IncludeIcons;
@@ -752,7 +1058,7 @@ namespace DeskLock
             int monCount = _selected.Monitors != null ? _selected.Monitors.Count : 0;
             int iconCount = _selected.Icons != null ? _selected.Icons.Count : 0;
             int winCount = _selected.Windows != null ? _selected.Windows.Count : 0;
-            _detailStats.Text = string.Format("Saved: {0} monitor(s), {1} desktop icon(s), {2} open window(s).",
+            _detailStats.Text = string.Format("Saved: {0} monitor(s) · {1} desktop icon(s) · {2} open window(s)",
                 monCount, iconCount, winCount);
 
             Dispatcher.BeginInvoke(new Action(DrawMonitorPreview));
@@ -760,7 +1066,8 @@ namespace DeskLock
 
         private void DrawMonitorPreview()
         {
-            if (_monitorCanvas == null || _selected == null || _selected.Monitors == null || _selected.Monitors.Count == 0)
+            var monitors = _viewingLive ? _liveMonitors : (_selected != null ? _selected.Monitors : null);
+            if (_monitorCanvas == null || monitors == null || monitors.Count == 0)
             {
                 if (_monitorCanvas != null) _monitorCanvas.Children.Clear();
                 return;
@@ -771,35 +1078,35 @@ namespace DeskLock
             double ch = _monitorCanvas.ActualHeight;
             if (cw < 40 || ch < 40) return;
 
-            int minX = _selected.Monitors.Min(m => m.X);
-            int minY = _selected.Monitors.Min(m => m.Y);
-            int maxX = _selected.Monitors.Max(m => m.X + Math.Max(1, m.Width));
-            int maxY = _selected.Monitors.Max(m => m.Y + Math.Max(1, m.Height));
+            int minX = monitors.Min(m => m.X);
+            int minY = monitors.Min(m => m.Y);
+            int maxX = monitors.Max(m => m.X + Math.Max(1, m.Width));
+            int maxY = monitors.Max(m => m.Y + Math.Max(1, m.Height));
 
             double totalW = Math.Max(1, maxX - minX);
             double totalH = Math.Max(1, maxY - minY);
-            double pad = 22;
+            double pad = 24;
             double scale = Math.Min((cw - pad * 2) / totalW, (ch - pad * 2) / totalH);
 
             double offsetX = (cw - totalW * scale) / 2.0;
             double offsetY = (ch - totalH * scale) / 2.0;
 
             int idx = 1;
-            foreach (var m in _selected.Monitors)
+            foreach (var m in monitors)
             {
                 double rx = offsetX + (m.X - minX) * scale;
                 double ry = offsetY + (m.Y - minY) * scale;
-                double rw = Math.Max(36, m.Width * scale);
-                double rh = Math.Max(26, m.Height * scale);
+                double rw = Math.Max(42, m.Width * scale);
+                double rh = Math.Max(30, m.Height * scale);
 
                 var box = new Border
                 {
                     Width = rw,
                     Height = rh,
-                    Background = m.IsPrimary ? SurfaceHoverBrush : SurfaceBrush,
+                    Background = m.IsPrimary ? Surface2 : Surface1,
                     BorderBrush = m.IsPrimary ? WhiteBrush : MutedBrush,
                     BorderThickness = new Thickness(m.IsPrimary ? 2 : 1),
-                    CornerRadius = new CornerRadius(6)
+                    CornerRadius = new CornerRadius(8)
                 };
 
                 var labelStack = new StackPanel
@@ -845,17 +1152,17 @@ namespace DeskLock
             var dlg = new Window
             {
                 Title = title,
-                Width = 380,
-                Height = 205,
+                Width = 390,
+                Height = 220,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Owner = this,
                 ResizeMode = ResizeMode.NoResize,
                 Background = BgBlack,
                 Foreground = WhiteBrush,
-                FontFamily = new FontFamily("Segoe UI")
+                FontFamily = FontFamily
             };
 
-            var stack = new StackPanel { Margin = new Thickness(20) };
+            var stack = new StackPanel { Margin = new Thickness(22) };
             stack.Children.Add(new TextBlock
             {
                 Text = title,
@@ -868,20 +1175,20 @@ namespace DeskLock
             var input = new TextBox
             {
                 Text = initialValue ?? "",
-                Background = SurfaceBrush,
+                Background = Surface2,
                 Foreground = WhiteBrush,
                 CaretBrush = WhiteBrush,
-                BorderBrush = BorderBrushDim,
+                BorderBrush = BorderSubtle,
                 BorderThickness = new Thickness(1),
                 Padding = new Thickness(10, 8, 10, 8),
-                FontSize = 14
+                FontSize = 13.5
             };
             stack.Children.Add(input);
 
             var chips = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
             foreach (var suggestion in new[] { "Mom's House", "Dad's House" })
             {
-                var chip = CreateSecondaryButton(suggestion);
+                var chip = CreateGhostButton(suggestion);
                 chip.Padding = new Thickness(10, 4, 10, 4);
                 chip.FontSize = 11;
                 chip.Margin = new Thickness(0, 0, 6, 0);
@@ -897,7 +1204,7 @@ namespace DeskLock
                 HorizontalAlignment = HorizontalAlignment.Right,
                 Margin = new Thickness(0, 16, 0, 0)
             };
-            var cancelBtn = CreateSecondaryButton("Cancel");
+            var cancelBtn = CreateGhostButton("Cancel");
             cancelBtn.Margin = new Thickness(0, 0, 8, 0);
             cancelBtn.Click += (s, e) => { dlg.DialogResult = false; dlg.Close(); };
 
@@ -920,6 +1227,12 @@ namespace DeskLock
 
         private void PromptAndSaveNewPreset()
         {
+            if (_presets.Count >= MaxPresets)
+            {
+                SetStatus("You already have 5 presets saved. Update or delete one first.");
+                return;
+            }
+
             string defaultName = string.Format("Setup {0}", _presets.Count + 1);
             string name = ShowNameDialog("Save Current Layout", defaultName);
             if (string.IsNullOrWhiteSpace(name)) return;
@@ -938,12 +1251,12 @@ namespace DeskLock
 
             _presets.Insert(0, preset);
             _selected = preset;
+            _viewingLive = false;
             PresetStore.SaveAll(_presets);
-            RenderPresetList();
+            CaptureLiveState(false);
+            RenderSidebar();
             RenderDetail();
-            RefreshLiveBadge();
-            SetStatus(string.Format("Saved \"{0}\" with picture preview ({1} monitors, {2} icons, {3} windows).",
-                preset.Name, preset.Monitors.Count, preset.Icons.Count, preset.Windows.Count));
+            SetStatus(string.Format("Saved \"{0}\" ({1}/5 presets used).", preset.Name, _presets.Count));
         }
 
         private void UpdateSelectedPreset()
@@ -955,9 +1268,9 @@ namespace DeskLock
             _selected.PreviewImagePath = PreviewCapture.CaptureVirtualDesktop(_selected.Id);
             _selected.UpdatedAt = DateTime.Now.ToString("MMM d, yyyy h:mm tt");
             PresetStore.SaveAll(_presets);
-            RenderPresetList();
+            CaptureLiveState(false);
+            RenderSidebar();
             RenderDetail();
-            RefreshLiveBadge();
             SetStatus(string.Format("Updated \"{0}\" with current layout and picture preview.", _selected.Name));
         }
 
@@ -968,7 +1281,7 @@ namespace DeskLock
             if (string.IsNullOrWhiteSpace(name)) return;
             _selected.Name = name;
             PresetStore.SaveAll(_presets);
-            RenderPresetList();
+            RenderSidebar();
             RenderDetail();
             SetStatus(string.Format("Renamed preset to \"{0}\".", _selected.Name));
         }
@@ -987,6 +1300,7 @@ namespace DeskLock
             string previewPath = _selected.PreviewImagePath;
             _presets.RemoveAll(p => p.Id == _selected.Id);
             _selected = _presets.Count > 0 ? _presets[0] : null;
+            if (_selected == null) _viewingLive = true;
             PresetStore.SaveAll(_presets);
 
             try
@@ -996,7 +1310,7 @@ namespace DeskLock
             }
             catch { }
 
-            RenderPresetList();
+            RenderSidebar();
             RenderDetail();
             SetStatus(string.Format("Deleted \"{0}\".", deletedName));
         }
@@ -1026,7 +1340,7 @@ namespace DeskLock
                 parts.Add(string.Format("repositioned {0} window(s)", winCount));
             }
 
-            RefreshLiveBadge();
+            CaptureLiveState(false);
             SetStatus(string.Format("Applied \"{0}\": {1}", _selected.Name, string.Join(", ", parts)));
         }
 
@@ -1063,13 +1377,13 @@ namespace DeskLock
             {
                 Title = "DeskLock Settings",
                 Width = 440,
-                Height = 310,
+                Height = 320,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Owner = this,
                 ResizeMode = ResizeMode.NoResize,
                 Background = BgBlack,
                 Foreground = WhiteBrush,
-                FontFamily = new FontFamily("Segoe UI")
+                FontFamily = FontFamily
             };
 
             var stack = new StackPanel { Margin = new Thickness(24) };
@@ -1089,25 +1403,20 @@ namespace DeskLock
                 Margin = new Thickness(0, 0, 0, 18)
             });
 
-            var autoChk = new CheckBox
-            {
-                Content = "Automatically update when a new version is released",
-                IsChecked = _settings.AutoCheckUpdates,
-                Foreground = WhiteBrush,
-                FontSize = 13,
-                Margin = new Thickness(0, 0, 0, 18)
-            };
+            var autoChk = CreateToggleSwitch("Automatically update when a new version is released");
+            autoChk.IsChecked = _settings.AutoCheckUpdates;
+            autoChk.Margin = new Thickness(0, 0, 0, 18);
             autoChk.Checked += (s, e) => { _settings.AutoCheckUpdates = true; PresetStore.SaveSettings(_settings); };
             autoChk.Unchecked += (s, e) => { _settings.AutoCheckUpdates = false; PresetStore.SaveSettings(_settings); };
             stack.Children.Add(autoChk);
 
             var updateBox = new Border
             {
-                Background = SurfaceBrush,
-                BorderBrush = BorderBrushDim,
+                Background = Surface1,
+                BorderBrush = BorderSubtle,
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(14),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(16),
                 Margin = new Thickness(0, 0, 0, 18)
             };
             var updateStack = new StackPanel();
@@ -1189,7 +1498,7 @@ namespace DeskLock
             updateBox.Child = updateStack;
             stack.Children.Add(updateBox);
 
-            var closeBtn = CreateSecondaryButton("Close");
+            var closeBtn = CreateGhostButton("Close");
             closeBtn.HorizontalAlignment = HorizontalAlignment.Right;
             closeBtn.Click += (s, e) => dlg.Close();
             stack.Children.Add(closeBtn);
