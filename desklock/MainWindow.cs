@@ -923,7 +923,7 @@ namespace DeskLock
 
             if (captureScreenshot)
             {
-                string path = PreviewCapture.CaptureVirtualDesktop("live_preview");
+                string path = PreviewCapture.RenderDesktopPreview("live_preview", _liveMonitors, _liveIcons);
                 _livePreviewBmp = LoadImageNoLock(path);
             }
         }
@@ -1347,7 +1347,7 @@ namespace DeskLock
                     Icons = DesktopIconManager.CaptureCurrent(),
                     Windows = WindowLayoutManager.CaptureCurrent()
                 };
-                preset.PreviewImagePath = PreviewCapture.CaptureVirtualDesktop(preset.Id);
+                preset.PreviewImagePath = PreviewCapture.RenderDesktopPreview(preset.Id, preset.Monitors, preset.Icons);
 
                 _presets.Insert(0, preset);
                 _selected = preset;
@@ -1366,7 +1366,7 @@ namespace DeskLock
             _selected.Monitors = MonitorManager.CaptureCurrent();
             _selected.Icons = DesktopIconManager.CaptureCurrent();
             _selected.Windows = WindowLayoutManager.CaptureCurrent();
-            _selected.PreviewImagePath = PreviewCapture.CaptureVirtualDesktop(_selected.Id);
+            _selected.PreviewImagePath = PreviewCapture.RenderDesktopPreview(_selected.Id, _selected.Monitors, _selected.Icons);
             _selected.UpdatedAt = DateTime.Now.ToString("MMM d, yyyy h:mm tt");
             PresetStore.SaveAll(_presets);
             CaptureLiveState(false);
