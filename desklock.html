@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DeskLock · Nexra Apps</title>
+  <meta name="description" content="Save and restore your monitor layout, desktop icons, and open app windows in one click.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root{--bg:#09090b;--surface:#141418;--surface-2:#1c1c22;--border:rgba(255,255,255,.11);--text:#f5f5f7;--muted:#9a9aa6;--body:#cfcfd6;--accent:#ffffff}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);background-image:radial-gradient(ellipse 70% 45% at 50% 0%,rgba(255,255,255,.06),transparent 62%),radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:auto,24px 24px;color:var(--text);font:16px/1.6 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+    a{color:inherit;text-decoration:none}
+    .nav{position:sticky;top:0;z-index:10;display:flex;justify-content:space-between;align-items:center;padding:14px clamp(16px,5vw,48px);background:rgba(9,9,11,.84);backdrop-filter:blur(14px);border-bottom:1px solid var(--border)}
+    .brand{display:flex;align-items:center}
+    .logo{height:30px;width:auto;display:block;flex:none;filter:invert(1)}
+    .back-link{padding:6px 14px;border-radius:999px;border:1px solid var(--border);font-size:14px;color:var(--body);transition:all .18s ease}
+    .back-link:hover{background:#fff;color:#0a0a0a;border-color:#fff}
+    main{width:100%;max-width:1060px;margin:0 auto;padding:0 clamp(16px,5vw,48px);flex:1}
+    .hero{margin:34px 0 36px;padding:clamp(28px,5vw,44px);border-radius:28px;border:1px solid var(--border);background:radial-gradient(ellipse 80% 70% at 50% -10%,rgba(255,255,255,.09),transparent 65%),linear-gradient(165deg,rgba(24,24,30,.92),rgba(13,13,17,.96));box-shadow:0 24px 60px rgba(0,0,0,.45);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:28px}
+    .hero-left{display:flex;align-items:center;gap:22px;flex:1;min-width:280px}
+    .app-logo{width:76px;height:76px;border-radius:18px;border:1px solid var(--border);object-fit:cover;flex:none;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+    .eyebrow{display:inline-flex;align-items:center;gap:8px;padding:4px 11px;border-radius:999px;border:1px solid var(--border);background:rgba(255,255,255,.05);font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--body);margin-bottom:10px}
+    h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.04em;margin:0 0 8px;font-weight:800}
+    .lead{margin:0;color:var(--muted);font-size:15px;max-width:520px}
+    .download-box{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+    .btn-download{display:inline-flex;align-items:center;gap:10px;padding:14px 24px;border-radius:999px;background:#fff;color:#0a0a0a;font-weight:700;font-size:15px;box-shadow:0 10px 28px rgba(255,255,255,.15);transition:transform .18s,background .18s}
+    .btn-download:hover{transform:translateY(-2px);background:#e4e4e7}
+    .sub-note{font-size:12px;color:var(--muted)}
+    h2{font-size:13px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);margin:0 0 16px;font-weight:700}
+    .preview-wrap{margin-bottom:42px;padding:18px;border-radius:22px;border:1px solid var(--border);background:linear-gradient(155deg,#18181d,#101014);box-shadow:0 20px 50px rgba(0,0,0,.45)}
+    .preview-img{width:100%;height:auto;display:block;border-radius:14px;border:1px solid var(--border)}
+    .features{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:54px}
+    .feat{padding:20px;border-radius:18px;border:1px solid var(--border);background:linear-gradient(155deg,#18181d,#101014)}
+    .feat h3{margin:0 0 6px;font-size:16px;letter-spacing:-.01em}
+    .feat p{margin:0;color:var(--muted);font-size:13.5px}
+    footer{text-align:center;padding:32px 16px;color:var(--muted);font-size:14px;border-top:1px solid var(--border)}
+    @media (max-width:640px){.download-box{align-items:flex-start;width:100%}}
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <a class="brand" href="/" aria-label="Nexra home">
+      <img class="logo" src="/nexra-logo.png" alt="Nexra">
+    </a>
+    <a class="back-link" href="/">&larr; Back to Apps</a>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-left">
+        <img class="app-logo" src="/assets/desklock-logo.png" alt="DeskLock logo">
+        <div>
+          <div class="eyebrow">Windows 10 / 11 &middot; v1.1.2</div>
+          <h1>DeskLock</h1>
+          <p class="lead">Save and restore your monitor layout, desktop icons, and open app windows in one click &mdash; built for moving your PC between setups.</p>
+        </div>
+      </div>
+      <div class="download-box">
+        <a class="btn-download" href="/downloads/DeskLock-win64.zip" download="DeskLock-win64.zip">
+          <span>Download for Windows</span>
+          <span>&darr;</span>
+        </a>
+        <span class="sub-note">DeskLock-win64.zip &middot; Auto-creates shortcuts</span>
+      </div>
+    </section>
+
+    <section>
+      <h2>App Preview</h2>
+      <div class="preview-wrap">
+        <img class="preview-img" src="/assets/desklock-preview-1.png" alt="DeskLock Windows 11 app preview showing live desktop and monitor layout">
+      </div>
+    </section>
+
+    <section>
+      <h2>Features</h2>
+      <div class="features">
+        <div class="feat">
+          <h3>5 Saved Preset Slots</h3>
+          <p>Save up to 5 different desk setups (like Mom's House and Dad's House) and switch in one click.</p>
+        </div>
+        <div class="feat">
+          <h3>Monitor &amp; Icon Lock</h3>
+          <p>Matches monitors by hardware ID and restores exact desktop icon positions across displays.</p>
+        </div>
+        <div class="feat">
+          <h3>Live Picture Previews</h3>
+          <p>See a live screenshot and monitor map of your current layout or any saved preset.</p>
+        </div>
+        <div class="feat">
+          <h3>Automatic Updates</h3>
+          <p>Built-in Settings updater checks for new DeskLock releases and installs updates automatically.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>&copy; 2026 Nexra Apps</footer>
+</body>
+</html>
