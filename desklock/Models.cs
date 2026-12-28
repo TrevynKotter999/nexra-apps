@@ -64,10 +64,12 @@ namespace DeskLock
     public class AppSettings
     {
         public bool AutoCheckUpdates { get; set; }
+        public bool ShortcutsCreated { get; set; }
 
         public AppSettings()
         {
             AutoCheckUpdates = true;
+            ShortcutsCreated = false;
         }
     }
 

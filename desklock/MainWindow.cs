@@ -100,6 +100,13 @@ namespace DeskLock
 
             _settings = PresetStore.LoadSettings();
 
+            if (!_settings.ShortcutsCreated)
+            {
+                ShortcutHelper.CreateDesktopAndStartMenuShortcuts();
+                _settings.ShortcutsCreated = true;
+                PresetStore.SaveSettings(_settings);
+            }
+
             BuildUi();
             CaptureLiveState(true);
             LoadPresets();
@@ -1501,7 +1508,20 @@ namespace DeskLock
             var closeBtn = CreateGhostButton("Close");
             closeBtn.HorizontalAlignment = HorizontalAlignment.Right;
             closeBtn.Click += (s, e) => dlg.Close();
-            stack.Children.Add(closeBtn);
+
+            var shortcutBtn = CreateGhostButton("Create Desktop Shortcut");
+            shortcutBtn.HorizontalAlignment = HorizontalAlignment.Left;
+            shortcutBtn.Click += (s, e) =>
+            {
+                ShortcutHelper.CreateDesktopAndStartMenuShortcuts();
+                updateStatus.Foreground = WhiteBrush;
+                updateStatus.Text = "Desktop and Start Menu shortcuts created.";
+            };
+
+            var footerRow = new Grid();
+            footerRow.Children.Add(shortcutBtn);
+            footerRow.Children.Add(closeBtn);
+            stack.Children.Add(footerRow);
 
             dlg.Content = stack;
             dlg.ShowDialog();
