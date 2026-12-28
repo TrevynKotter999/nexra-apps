@@ -65,11 +65,13 @@ namespace DeskLock
     {
         public bool AutoCheckUpdates { get; set; }
         public bool ShortcutsCreated { get; set; }
+        public bool LightMode { get; set; }
 
         public AppSettings()
         {
             AutoCheckUpdates = true;
             ShortcutsCreated = false;
+            LightMode = false;
         }
     }
 
