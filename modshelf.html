@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Nexra Mod Hub · Nexra Apps</title>
-  <meta name="description" content="Windows 11 Fluent mod menu hub with Stormworks, Roadside Research, BO3 Points, StellarDrive, custom mod injector, color modes, and Light Mode.">
+  <title>ModShelf · Nexra Apps</title>
+  <meta name="description" content="Windows 11 Fluent mod menu hub with Stormworks, Roadside Research, BO3 Points, StellarDrive, custom mod injector, color modes, Light Mode, and automatic update scanning.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
   <style>
@@ -31,6 +31,10 @@
     .btn-secondary:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.35)}
     .sub-note{font-size:12px;color:var(--muted)}
     h2{font-size:13px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);margin:0 0 16px;font-weight:700}
+    .preview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;margin-bottom:42px}
+    .preview-wrap{padding:16px;border-radius:22px;border:1px solid var(--border);background:linear-gradient(155deg,#18181d,#101014);box-shadow:0 20px 50px rgba(0,0,0,.45)}
+    .preview-img{width:100%;height:auto;display:block;border-radius:14px;border:1px solid var(--border)}
+    .preview-caption{margin:10px 4px 0;font-size:12.5px;color:var(--muted)}
     .features{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:44px}
     .feat{padding:20px;border-radius:18px;border:1px solid var(--border);background:linear-gradient(155deg,#18181d,#101014)}
     .feat h3{margin:0 0 6px;font-size:16px;letter-spacing:-.01em}
@@ -50,23 +54,37 @@
   <main>
     <section class="hero">
       <div class="hero-left">
-        <img class="app-logo" src="/assets/modhub-logo.png" alt="Nexra Mod Hub logo">
+        <img class="app-logo" src="/assets/modshelf-logo.png" alt="ModShelf logo">
         <div>
-          <div class="eyebrow">Windows 11 &middot; v1.0.0</div>
-          <h1>Nexra Mod Hub</h1>
-          <p class="lead">Sleek Windows 11 mod menu launcher &amp; custom file injector with built-in menus, black &amp; grey themes, color modes, and Light Mode.</p>
+          <div class="eyebrow" id="modshelf-ver">Windows 11 &middot; v1.0.0</div>
+          <h1>ModShelf</h1>
+          <p class="lead">Sleek Windows 11 mod menu launcher &amp; custom file injector with built-in menus, black &amp; grey themes, color modes, Light Mode, and automatic update scanning.</p>
         </div>
       </div>
       <div class="download-box">
-        <a class="btn-download" href="https://github.com/TrevynKotter999/nexra-apps/releases/download/modhub-v1.0.0/Nexra.Mod.Hub.Setup.1.0.0.exe">
+        <a class="btn-download" id="modshelf-dl" href="https://github.com/TrevynKotter999/nexra-apps/releases/download/modshelf-v1.0.0/ModShelf.Setup.1.0.0.exe">
           <span>Download Installer (.exe)</span>
           <span>&darr;</span>
         </a>
-        <a class="btn-secondary" href="https://github.com/TrevynKotter999/nexra-apps/releases/download/modhub-v1.0.0/Nexra.Mod.Hub.1.0.0.exe">
+        <a class="btn-secondary" id="modshelf-portable" href="https://github.com/TrevynKotter999/nexra-apps/releases/download/modshelf-v1.0.0/ModShelf.1.0.0.exe">
           <span>Portable .exe (No Install)</span>
           <span>&darr;</span>
         </a>
         <span class="sub-note">Includes all 4 built-in mod menus</span>
+      </div>
+    </section>
+
+    <section>
+      <h2>App Previews</h2>
+      <div class="preview-grid">
+        <div class="preview-wrap">
+          <img class="preview-img" src="/assets/modshelf-preview-1.png" alt="ModShelf Dark Mode preview">
+          <p class="preview-caption">Obsidian Black &amp; Grey Dark Mode with feature inspector</p>
+        </div>
+        <div class="preview-wrap">
+          <img class="preview-img" src="/assets/modshelf-preview-2.png" alt="ModShelf Light Mode preview">
+          <p class="preview-caption">Windows 11 Fluent Light Mode</p>
+        </div>
       </div>
     </section>
 
@@ -107,10 +125,25 @@
           <h3>Dark &amp; Light Mode</h3>
           <p>Instant toggle between stealth Black &amp; Grey Dark Mode and crisp Windows 11 Light Mode.</p>
         </div>
+        <div class="feat">
+          <h3>Built-in Update Scanner</h3>
+          <p>Scan for new ModShelf releases right from the sidebar and install updates automatically.</p>
+        </div>
       </div>
     </section>
   </main>
 
   <footer>&copy; 2026 Nexra Apps</footer>
+  <script>
+    fetch('/downloads/modshelf-version.json?t=' + Date.now())
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (!d) return;
+        if (d.version) document.getElementById('modshelf-ver').innerHTML = 'Windows 11 &middot; v' + d.version;
+        if (d.downloadUrl) document.getElementById('modshelf-dl').href = d.downloadUrl;
+        if (d.portableUrl) document.getElementById('modshelf-portable').href = d.portableUrl;
+      })
+      .catch(() => {});
+  </script>
 </body>
 </html>
