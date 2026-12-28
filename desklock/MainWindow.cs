@@ -197,22 +197,34 @@ namespace DeskLock
             var brandStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             var logoBadge = new Border
             {
-                Width = 24,
-                Height = 24,
+                Width = 26,
+                Height = 26,
                 CornerRadius = new CornerRadius(6),
+                ClipToBounds = true,
                 Margin = new Thickness(0, 0, 10, 0)
             };
-            logoBadge.SetResourceReference(Border.BackgroundProperty, "AccentBg");
-            var logoTxt = new TextBlock
+            if (Icon != null)
             {
-                Text = "D",
-                FontWeight = FontWeights.Bold,
-                FontSize = 13,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            logoTxt.SetResourceReference(TextBlock.ForegroundProperty, "AccentFg");
-            logoBadge.Child = logoTxt;
+                logoBadge.Child = new Image
+                {
+                    Source = Icon,
+                    Stretch = Stretch.UniformToFill
+                };
+            }
+            else
+            {
+                logoBadge.SetResourceReference(Border.BackgroundProperty, "AccentBg");
+                var logoTxt = new TextBlock
+                {
+                    Text = "D",
+                    FontWeight = FontWeights.Bold,
+                    FontSize = 13,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                logoTxt.SetResourceReference(TextBlock.ForegroundProperty, "AccentFg");
+                logoBadge.Child = logoTxt;
+            }
 
             var appTitleTxt = new TextBlock
             {
