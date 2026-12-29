@@ -1,5 +1,5 @@
 {
-  "version": "1.1.4",
+  "version": "1.1.5",
   "downloadUrl": "https://nexra-apps.pages.dev/downloads/ThermalControl-win64.zip",
-  "notes": "Added an Off (0%) quick button on every fan card with feedback when a GPU or motherboard enforces a minimum fan speed."
+  "notes": "Added one-time Remember Admin Access setup in Settings so you only approve UAC once and future Desktop shortcut launches open straight into full fan control."
 }
