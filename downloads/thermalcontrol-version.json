@@ -1,5 +1,5 @@
 {
-  "version": "1.1.1",
+  "version": "1.1.2",
   "downloadUrl": "https://nexra-apps.pages.dev/downloads/ThermalControl-win64.zip",
-  "notes": "Removed the Windows UAC shield badge from the Desktop shortcut (uses clean asInvoker launch with an in-app Enable Fan Control button when needed)."
+  "notes": "Removed the yellow PawnIO banner from the top of the app. ThermalControl now installs the PawnIO driver automatically in the background on first launch so all motherboard & CPU fans unlock automatically."
 }
