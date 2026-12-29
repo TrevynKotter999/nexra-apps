@@ -19,7 +19,7 @@ namespace DeskLock
 
     public static class AppUpdater
     {
-        public const string CurrentVersion = "1.1.6";
+        public const string CurrentVersion = "1.1.7";
         private static readonly string[] ManifestUrls = new[]
         {
             "https://nexra-apps.pages.dev/downloads/version.json",

@@ -1628,6 +1628,48 @@ namespace DeskLock
             togglesCard.Child = togglesStack;
             stack.Children.Add(togglesCard);
 
+            // Update Current Saved Layout Box
+            var layoutBox = new Border
+            {
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(16),
+                Margin = new Thickness(0, 0, 0, 14)
+            };
+            layoutBox.SetResourceReference(Border.BackgroundProperty, "Surface2");
+            layoutBox.SetResourceReference(Border.BorderBrushProperty, "BorderSubtle");
+
+            var layoutStack = new StackPanel();
+            var targetPreset = _selected ?? (_presets.Count > 0 ? _presets[0] : null);
+            var layoutDesc = new TextBlock
+            {
+                Text = targetPreset != null
+                    ? string.Format("Overwrite \"{0}\" with your current desktop, monitor, and window layout.", targetPreset.Name)
+                    : "No saved presets yet. Save a layout preset first to update it here.",
+                FontSize = 12.5,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 10)
+            };
+            layoutDesc.SetResourceReference(TextBlock.ForegroundProperty, "TextMuted");
+
+            var updateSavedLayoutBtn = CreatePrimaryButton("Update Your Current Saved Layout");
+            updateSavedLayoutBtn.HorizontalAlignment = HorizontalAlignment.Left;
+            updateSavedLayoutBtn.IsEnabled = targetPreset != null;
+            updateSavedLayoutBtn.Click += (s, e) =>
+            {
+                if (targetPreset == null) return;
+                _selected = targetPreset;
+                _viewingLive = false;
+                UpdateSelectedPreset();
+                layoutDesc.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimary");
+                layoutDesc.Text = string.Format("Updated \"{0}\" with your current layout.", targetPreset.Name);
+            };
+
+            layoutStack.Children.Add(layoutDesc);
+            layoutStack.Children.Add(updateSavedLayoutBtn);
+            layoutBox.Child = layoutStack;
+            stack.Children.Add(layoutBox);
+
             // Updates Box
             var updateBox = new Border
             {
