@@ -1,5 +1,5 @@
 {
-  "version": "1.1.2",
+  "version": "1.1.3",
   "downloadUrl": "https://nexra-apps.pages.dev/downloads/ThermalControl-win64.zip",
-  "notes": "Removed the yellow PawnIO banner from the top of the app. ThermalControl now installs the PawnIO driver automatically in the background on first launch so all motherboard & CPU fans unlock automatically."
+  "notes": "Replaced generic Fan #1 / Temperature #1 labels with clear human-readable names (CPU Fan, System Fan 1/2/3, Motherboard, Chipset, VRM MOS, etc.) and added inline custom fan renaming."
 }
