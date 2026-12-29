@@ -1,5 +1,5 @@
 {
-  "version": "1.1.3",
+  "version": "1.1.4",
   "downloadUrl": "https://nexra-apps.pages.dev/downloads/ThermalControl-win64.zip",
-  "notes": "Replaced generic Fan #1 / Temperature #1 labels with clear human-readable names (CPU Fan, System Fan 1/2/3, Motherboard, Chipset, VRM MOS, etc.) and added inline custom fan renaming."
+  "notes": "Added an Off (0%) quick button on every fan card with feedback when a GPU or motherboard enforces a minimum fan speed."
 }
