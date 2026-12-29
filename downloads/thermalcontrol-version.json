@@ -1,0 +1,5 @@
+{
+  "version": "1.0.0",
+  "downloadUrl": "https://nexra-apps.pages.dev/downloads/ThermalControl-win64.zip",
+  "notes": "Initial ThermalControl release with live CPU/GPU/Motherboard temps, PWM fan speed sliders, custom fan curves, Dark/Light mode, accent color modes, and automatic updates."
+}

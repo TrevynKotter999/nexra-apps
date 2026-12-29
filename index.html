@@ -107,6 +107,23 @@
     <section id="downloads">
       <h2>Downloadable Apps</h2>
       <div class="grid" id="downloads-grid">
+        <a class="tile" href="/thermalcontrol.html" data-item data-text="thermalcontrol thermal control fan speed cpu gpu temperature monitor curve pwm windows download app">
+          <span class="tile-version" id="thermalcontrol-version">v1.0.0 &middot; Win</span>
+          <div class="tile-top">
+            <img class="app-icon" src="/assets/thermalcontrol-logo.png" alt="ThermalControl" style="object-fit:cover;padding:0;border:1px solid var(--border)">
+            <div class="tile-body">
+              <h3>ThermalControl</h3>
+              <p class="tagline">Monitor live CPU, GPU, and motherboard temperatures and control fan speeds with sliders or custom curves.</p>
+            </div>
+          </div>
+          <div class="tile-foot">
+            <div class="tags">
+              <span>Windows .zip</span>
+              <span>Auto-Update</span>
+            </div>
+            <span class="arrow">&rarr;</span>
+          </div>
+        </a>
         <a class="tile" href="/modshelf.html" data-item data-text="modshelf mod shelf mod menu stormworks roadside research bo3 points stellardrive injector windows 11 download app">
           <span class="tile-version" id="modshelf-version">v1.0.0 &middot; Win</span>
           <div class="tile-top">
@@ -159,6 +176,15 @@
       .then(d => {
         if (d && d.version) {
           const el = document.getElementById('desklock-version');
+          if (el) el.innerHTML = 'v' + d.version + ' &middot; Win';
+        }
+      })
+      .catch(() => {});
+    fetch('/downloads/thermalcontrol-version.json?t=' + Date.now())
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (d && d.version) {
+          const el = document.getElementById('thermalcontrol-version');
           if (el) el.innerHTML = 'v' + d.version + ' &middot; Win';
         }
       })
