@@ -1,5 +1,5 @@
 {
-  "version": "1.1.6",
+  "version": "1.1.7",
   "downloadUrl": "https://nexra-apps.pages.dev/downloads/ThermalControl-win64.zip",
-  "notes": "Fixed Remember Admin Access so it no longer runs ThermalControl automatically at Windows startup/logon (on-demand only from your Desktop shortcut)."
+  "notes": "Added custom Min/Max temperature range editing per sensor card and a Restore All Auto button in the All Temperature Sensors section. Also renamed generic SSD Temperature cards to SSD Temp."
 }
