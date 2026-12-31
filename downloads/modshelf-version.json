@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "downloadUrl": "https://github.com/TrevynKotter999/nexra-apps/releases/download/modshelf-v1.0.0/ModShelf.Setup.1.0.0.exe",
-  "portableUrl": "https://github.com/TrevynKotter999/nexra-apps/releases/download/modshelf-v1.0.0/ModShelf.1.0.0.exe",
-  "notes": "Initial ModShelf release with Stormworks, Roadside Research, BO3 Points, StellarDrive, custom mod injector, color modes, Light Mode, and built-in update scanner."
+  "version": "1.1.2",
+  "downloadUrl": "https://github.com/TrevynKotter999/nexra-apps/releases/download/modshelf-v1.1.2/ModShelf.Setup.1.1.2.exe",
+  "portableUrl": "https://github.com/TrevynKotter999/nexra-apps/releases/download/modshelf-v1.1.2/ModShelf.1.1.2.exe",
+  "notes": "ModShelf v1.1.2: Updated app build, built-in update scanner, DeskLock-style shortcut logo, Light Mode, 6 color modes, and custom mod injector."
 }
