@@ -189,6 +189,15 @@
         }
       })
       .catch(() => {});
+    fetch('/downloads/modshelf-version.json?t=' + Date.now())
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (d && d.version) {
+          const el = document.getElementById('modshelf-version');
+          if (el) el.innerHTML = 'v' + d.version + ' &middot; Win';
+        }
+      })
+      .catch(() => {});
   </script>
 </body>
 </html>
