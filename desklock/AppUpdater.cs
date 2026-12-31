@@ -19,7 +19,7 @@ namespace DeskLock
 
     public static class AppUpdater
     {
-        public const string CurrentVersion = "1.1.7";
+        public const string CurrentVersion = "1.1.8";
         private static readonly string[] ManifestUrls = new[]
         {
             "https://nexra-apps.pages.dev/downloads/version.json",
@@ -109,8 +109,12 @@ namespace DeskLock
                 string script = string.Join("\r\n", new[]
                 {
                     "@echo off",
-                    "timeout /t 1 /nobreak >nul",
-                    string.Format("copy /y \"{0}\" \"{1}\" >nul", tempExe, currentExe),
+                    "ping -n 2 127.0.0.1 >nul",
+                    "for /L %%i in (1,1,15) do (",
+                    string.Format("  copy /y \"{0}\" \"{1}\" >nul 2>&1 && goto copied", tempExe, currentExe),
+                    "  ping -n 2 127.0.0.1 >nul",
+                    ")",
+                    ":copied",
                     string.Format("del \"{0}\" >nul 2>&1", tempExe),
                     string.Format("start \"\" \"{0}\"", currentExe),
                     "del \"%~f0\" >nul 2>&1"
