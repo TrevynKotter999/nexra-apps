@@ -33,6 +33,10 @@
     h2{font-size:13px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);margin:0 0 16px;font-weight:700}
     .preview-wrap{margin-bottom:42px;padding:18px;border-radius:22px;border:1px solid var(--border);background:linear-gradient(155deg,#18181d,#101014);box-shadow:0 20px 50px rgba(0,0,0,.45)}
     .preview-img{width:100%;height:auto;display:block;border-radius:14px;border:1px solid var(--border)}
+    .install-note{margin:0 0 36px;padding:18px 22px;border-radius:18px;border:1px solid var(--border);background:linear-gradient(155deg,#18181d,#101014);font-size:13.5px;color:var(--body);line-height:1.65}
+    .install-note strong{color:var(--text)}
+    .install-note ol{margin:8px 0 0;padding-left:20px}
+    .install-note li{margin:4px 0}
     .features{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:54px}
     .feat{padding:20px;border-radius:18px;border:1px solid var(--border);background:linear-gradient(155deg,#18181d,#101014)}
     .feat h3{margin:0 0 6px;font-size:16px;letter-spacing:-.01em}
@@ -79,6 +83,15 @@
       </div>
     </section>
 
+    <section class="install-note">
+      <strong>First-Time Install Note:</strong>
+      <ol>
+        <li>Click <strong>Download for Windows</strong> above to get the single <code>ThermalControl-Setup.exe</code> file (no unzipping needed).</li>
+        <li>If your browser shows <em>&ldquo;Security scan required&rdquo;</em> or <em>&ldquo;Unverified download&rdquo;</em>, let the scan finish (or click <strong>Keep</strong>), then run <code>ThermalControl-Setup.exe</code>.</li>
+        <li>If Windows SmartScreen appears (because the app isn&rsquo;t commercially code-signed yet), click <strong>More info &rarr; Run anyway</strong>. Setup will automatically create your Desktop shortcut and launch the app.</li>
+      </ol>
+    </section>
+
     <section>
       <h2>Features</h2>
       <div class="features">
@@ -109,7 +122,7 @@
       .then(d => {
         if (!d) return;
         if (d.version) document.getElementById('tc-ver').innerHTML = 'Windows 10 / 11 &middot; v' + d.version;
-        if (d.setupUrl) document.getElementById('tc-dl').href = d.setupUrl;
+        if (d.setupUrl) document.getElementById('tc-dl').href = d.setupUrl + '?v=' + encodeURIComponent(d.version || '1.1.8');
         if (d.downloadUrl) document.getElementById('tc-zip').href = d.downloadUrl;
       })
       .catch(() => {});
