@@ -107,6 +107,23 @@
     <section id="downloads">
       <h2>Downloadable Apps</h2>
       <div class="grid" id="downloads-grid">
+        <a class="tile" href="/pchub.html" data-item data-text="pchub pc hub windows 11 command center cpu ram gpu drive switcher game mode focus timer cleanup launcher download app">
+          <span class="tile-version" id="pchub-version">v2.0.0 &middot; Win</span>
+          <div class="tile-top">
+            <img class="app-icon" src="/assets/pchub-logo.png" alt="PC Hub" style="object-fit:cover;padding:0;border:1px solid var(--border)">
+            <div class="tile-body">
+              <h3>PC Hub</h3>
+              <p class="tagline">Windows 11 command center with live stats, switchable drives, Game &amp; Focus modes, quick clean, and smart app launchers.</p>
+            </div>
+          </div>
+          <div class="tile-foot">
+            <div class="tags">
+              <span>Windows .zip</span>
+              <span>Auto-Update</span>
+            </div>
+            <span class="arrow">&rarr;</span>
+          </div>
+        </a>
         <a class="tile" href="/thermalcontrol.html" data-item data-text="thermalcontrol thermal control fan speed cpu gpu temperature monitor curve pwm windows download app">
           <span class="tile-version" id="thermalcontrol-version">v1.1.8 &middot; Win</span>
           <div class="tile-top">
@@ -194,6 +211,15 @@
       .then(d => {
         if (d && d.version) {
           const el = document.getElementById('modshelf-version');
+          if (el) el.innerHTML = 'v' + d.version + ' &middot; Win';
+        }
+      })
+      .catch(() => {});
+    fetch('/downloads/pchub-version.json?t=' + Date.now())
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (d && d.version) {
+          const el = document.getElementById('pchub-version');
           if (el) el.innerHTML = 'v' + d.version + ' &middot; Win';
         }
       })
