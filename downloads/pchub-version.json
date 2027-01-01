@@ -1,5 +1,6 @@
 {
   "version": "2.0.0",
   "downloadUrl": "https://nexra-apps.pages.dev/downloads/PCHub-win64.zip",
+  "setupUrl": "https://nexra-apps.pages.dev/downloads/PCHub-Setup.exe",
   "notes": "Windows 11 Fluent redesign with Drive Switcher, Power Modes, Focus Timer, Quick Clean, Auto-Detected Apps, Dark/Light & 6 Accent Modes, and Auto-Updates."
 }
