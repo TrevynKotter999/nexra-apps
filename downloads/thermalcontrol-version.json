@@ -1,5 +1,6 @@
 {
-  "version": "1.1.7",
+  "version": "1.1.8",
   "downloadUrl": "https://nexra-apps.pages.dev/downloads/ThermalControl-win64.zip",
-  "notes": "Added custom Min/Max temperature range editing per sensor card and a Restore All Auto button in the All Temperature Sensors section. Also renamed generic SSD Temperature cards to SSD Temp."
+  "setupUrl": "https://nexra-apps.pages.dev/downloads/ThermalControl-Setup.exe",
+  "notes": "Added one-click ThermalControl-Setup.exe installer that automatically installs the app, puts the shortcut on your Desktop and Start Menu, and launches ThermalControl immediately. Also flattened ThermalControl-win64.zip so ThermalControl.exe is right at the top level."
 }

@@ -27,6 +27,8 @@
     .download-box{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
     .btn-download{display:inline-flex;align-items:center;gap:10px;padding:14px 24px;border-radius:999px;background:#fff;color:#0a0a0a;font-weight:700;font-size:15px;box-shadow:0 10px 28px rgba(255,255,255,.15);transition:transform .18s,background .18s}
     .btn-download:hover{transform:translateY(-2px);background:#e4e4e7}
+    .btn-secondary{display:inline-flex;align-items:center;gap:8px;padding:9px 18px;border-radius:999px;border:1px solid var(--border);background:rgba(255,255,255,.04);color:var(--body);font-size:13px;font-weight:600;transition:all .18s ease}
+    .btn-secondary:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.35)}
     .sub-note{font-size:12px;color:var(--muted)}
     h2{font-size:13px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);margin:0 0 16px;font-weight:700}
     .features{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:54px}
@@ -50,17 +52,21 @@
       <div class="hero-left">
         <img class="app-logo" src="/assets/thermalcontrol-logo.png" alt="ThermalControl logo">
         <div>
-          <div class="eyebrow" id="tc-ver">Windows 10 / 11 &middot; v1.1.7</div>
+          <div class="eyebrow" id="tc-ver">Windows 10 / 11 &middot; v1.1.8</div>
           <h1>ThermalControl</h1>
           <p class="lead">Monitor live CPU, GPU, and motherboard temperatures, change fan speeds with sliders or custom curves, and stay updated automatically.</p>
         </div>
       </div>
       <div class="download-box">
-        <a class="btn-download" id="tc-dl" href="/downloads/ThermalControl-win64.zip" download="ThermalControl-win64.zip">
+        <a class="btn-download" id="tc-dl" href="/downloads/ThermalControl-Setup.exe" download="ThermalControl-Setup.exe">
           <span>Download for Windows</span>
           <span>&darr;</span>
         </a>
-        <span class="sub-note">ThermalControl-win64.zip &middot; Includes Admin launcher</span>
+        <a class="btn-secondary" id="tc-zip" href="/downloads/ThermalControl-win64.zip" download="ThermalControl-win64.zip">
+          <span>Portable .zip</span>
+          <span>&darr;</span>
+        </a>
+        <span class="sub-note">One-click setup &middot; Auto-creates Desktop shortcut</span>
       </div>
     </section>
 
@@ -94,7 +100,8 @@
       .then(d => {
         if (!d) return;
         if (d.version) document.getElementById('tc-ver').innerHTML = 'Windows 10 / 11 &middot; v' + d.version;
-        if (d.downloadUrl) document.getElementById('tc-dl').href = d.downloadUrl;
+        if (d.setupUrl) document.getElementById('tc-dl').href = d.setupUrl;
+        if (d.downloadUrl) document.getElementById('tc-zip').href = d.downloadUrl;
       })
       .catch(() => {});
   </script>
